@@ -644,28 +644,40 @@ var dataURL = (file) => new Promise((res, rej) => {
   r.onerror = () => rej(r.error);
   r.readAsDataURL(file);
 });
-function current() {
-  return placements.find((p) => p.id === $("#placement").value);
+function current(c) {
+  return placements.find((p) => p.id === c?.placementId);
 }
-function menus(selected) {
-  const sel = $("#placement");
-  sel.replaceChildren(...placements.map((p) => new Option(p.name, p.id)));
-  if (placements.some((p) => p.id === selected)) sel.value = selected;
+function matchPlacement(c) {
+  const matches = placements.filter((p) => p.w === c.w && p.h === c.h);
+  return (matches.find((p) => p.name.toLowerCase() === "fullhouse") || matches[0])?.id || null;
+}
+function cardMenu(c) {
+  if (c.placementId && !current(c)) c.placementId = matchPlacement(c);
+  const matches = placements.filter((p) => p.w === c.w && p.h === c.h);
+  const others = placements.filter((p) => !matches.includes(p));
+  c.placementSelect.replaceChildren(new Option("\u8ACB\u9078\u64C7\u7248\u4F4D\uFF0F\u906E\u7F69", ""), ...[...matches, ...others].map((p) => new Option(`${p.name} \xB7 ${p.w} \xD7 ${p.h}${matches.includes(p) ? "\uFF08\u5C3A\u5BF8\u7B26\u5408\uFF09" : ""}`, p.id)));
+  c.placementSelect.value = c.placementId || "";
+}
+function menus() {
+  for (const c of cards) cardMenu(c);
   update();
 }
 function update() {
-  const p = current();
-  $("#dimensions").textContent = p ? `${p.w} \xD7 ${p.h} px` : "\u8ACB\u65B0\u589E\u7248\u4F4D";
   for (const c of cards) apply(c);
   $("#count").textContent = cards.length;
   $("#empty").hidden = cards.length > 0;
 }
 async function apply(c) {
-  let p = current(), rev = ++c.rev;
+  let p = current(c), rev = ++c.rev;
+  c.detail.textContent = `${c.w} \xD7 ${c.h} px \xB7 ${c.file.type.split("/")[1].toUpperCase()}`;
+  c.standard.textContent = p ? `\u6A19\u6E96\u5C3A\u5BF8\uFF1A${p.w} \xD7 ${p.h} px` : "";
   if (!p) {
-    c.status.textContent = "\u5C1A\u672A\u9078\u64C7\u7248\u4F4D";
+    c.status.className = "badge bad";
+    c.status.textContent = "\u672A\u627E\u5230\u5C0D\u61C9\u5C3A\u5BF8\uFF0C\u8ACB\u81EA\u884C\u9078\u64C7\u7248\u4F4D";
+    c.warning.textContent = "\u9078\u64C7\u9810\u671F\u7248\u4F4D\u5F8C\uFF0C\u5373\u53EF\u67E5\u770B\u5C3A\u5BF8\u5DEE\u7570\u8207\u906E\u7F69\u3002";
     c.save.disabled = true;
     c.maskImg.hidden = true;
+    c.mask = null;
     return;
   }
   let good = c.w === p.w && c.h === p.h;
@@ -759,7 +771,7 @@ async function add(file) {
   }
   let el = document.createElement("article");
   el.className = "card";
-  el.innerHTML = '<div class="preview"><div class="stage"><canvas></canvas><img alt="\u7248\u4F4D\u906E\u7F69"></div></div><div class="info"><div class="filename"></div><div class="badge"></div><p class="detail"></p><p class="warning"></p><div class="controls"></div><button class="primary save">\u2193 \u5132\u5B58\u5408\u6210 PNG</button></div>';
+  el.innerHTML = '<div class="preview"><div class="stage"><canvas></canvas><img alt="\u7248\u4F4D\u906E\u7F69"></div></div><div class="info"><div class="filename"></div><label class="card-placement">\u7248\u4F4D\uFF0F\u906E\u7F69<select></select></label><p class="standard"></p><div class="badge"></div><p class="detail"></p><p class="warning"></p><div class="controls"></div><button class="primary save">\u2193 \u5132\u5B58\u5408\u6210 PNG</button></div>';
   c.el = el;
   c.canvas = el.querySelector("canvas");
   c.canvas.width = c.w;
@@ -770,6 +782,14 @@ async function add(file) {
   c.detail = el.querySelector(".detail");
   c.warning = el.querySelector(".warning");
   c.save = el.querySelector(".save");
+  c.standard = el.querySelector(".standard");
+  c.placementSelect = el.querySelector("select");
+  c.placementId = matchPlacement(c);
+  cardMenu(c);
+  c.placementSelect.onchange = () => {
+    c.placementId = c.placementSelect.value || null;
+    return apply(c);
+  };
   el.querySelector(".filename").textContent = file.name;
   if (c.frames.length > 1) {
     let ctrl = el.querySelector(".controls");
@@ -829,7 +849,9 @@ function download(blob, name) {
 function save(c) {
   if (!c.mask) return;
   pause(c);
-  let p = current(), canvas = document.createElement("canvas");
+  let p = current(c);
+  if (!p) return;
+  let canvas = document.createElement("canvas");
   canvas.width = c.w;
   canvas.height = c.h;
   let ctx = canvas.getContext("2d");
@@ -859,7 +881,6 @@ drop.onkeydown = (e) => {
     $("#files").click();
   }
 };
-$("#placement").onchange = update;
 $("#overlay").onchange = () => cards.forEach((c) => c.maskImg.hidden = !$("#overlay").checked || !c.mask);
 $("#opacity").oninput = () => cards.forEach((c) => c.maskImg.style.opacity = $("#opacity").value);
 $("#clear").onclick = () => {
@@ -883,7 +904,7 @@ function editMenu(id) {
   editor($("#editSelect").value);
 }
 $("#settings").onclick = () => {
-  editMenu(current()?.id);
+  editMenu(placements[0]?.id);
   $("#dialog").showModal();
 };
 $("#close").onclick = () => $("#dialog").close();
@@ -967,7 +988,7 @@ $("#restore").onchange = async (e) => {
       throw e2;
     }
     menus();
-    editMenu(current()?.id);
+    editMenu(placements[0]?.id);
     toast("\u8A2D\u5B9A\u5DF2\u532F\u5165");
   } catch (e2) {
     toast("\u532F\u5165\u5931\u6557\uFF1A" + e2.message);
