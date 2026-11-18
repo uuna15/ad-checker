@@ -627,6 +627,8 @@ async function persist() {
   });
 }
 function toast(s) {
+  const host = $("#dialog").open ? $("#dialog") : document.body;
+  host.append($("#toast"));
   $("#toast").textContent = s;
   $("#toast").style.display = "block";
   clearTimeout(toast.t);
@@ -647,16 +649,22 @@ var dataURL = (file) => new Promise((res, rej) => {
 function current(c) {
   return placements.find((p) => p.id === c?.placementId);
 }
+function sameRatio(c, p) {
+  return c.w * p.h === c.h * p.w;
+}
+function eligible(c) {
+  return placements.filter((p) => sameRatio(c, p)).sort((a, b) => Number(b.w === c.w && b.h === c.h) - Number(a.w === c.w && a.h === c.h));
+}
 function matchPlacement(c) {
-  const matches = placements.filter((p) => p.w === c.w && p.h === c.h);
-  return (matches.find((p) => p.name.toLowerCase() === "fullhouse") || matches[0])?.id || null;
+  const matches = eligible(c), exact = matches.filter((p) => p.w === c.w && p.h === c.h), pool = exact.length ? exact : matches;
+  return (pool.find((p) => p.name.toLowerCase() === "fullhouse") || pool[0])?.id || null;
 }
 function cardMenu(c) {
-  if (c.placementId && !current(c)) c.placementId = matchPlacement(c);
-  const matches = placements.filter((p) => p.w === c.w && p.h === c.h);
-  const others = placements.filter((p) => !matches.includes(p));
-  c.placementSelect.replaceChildren(new Option("\u8ACB\u9078\u64C7\u7248\u4F4D\uFF0F\u906E\u7F69", ""), ...[...matches, ...others].map((p) => new Option(`${p.name} \xB7 ${p.w} \xD7 ${p.h}${matches.includes(p) ? "\uFF08\u5C3A\u5BF8\u7B26\u5408\uFF09" : ""}`, p.id)));
+  const matches = eligible(c);
+  if (!matches.some((p) => p.id === c.placementId)) c.placementId = matchPlacement(c);
+  c.placementSelect.replaceChildren(...matches.length ? matches.map((p) => new Option(`${p.name} \xB7 ${p.w} \xD7 ${p.h}${p.w === c.w && p.h === c.h ? "" : "\uFF08\u26A0 \u7B49\u6BD4\u4F8B\uFF09"}`, p.id)) : [new Option("\u7121\u76F8\u540C\u5C3A\u5BF8\u6216\u6BD4\u4F8B\u7684\u7248\u4F4D", "")]);
   c.placementSelect.value = c.placementId || "";
+  c.placementSelect.disabled = !matches.length;
 }
 function menus() {
   for (const c of cards) cardMenu(c);
@@ -673,21 +681,21 @@ async function apply(c) {
   c.standard.textContent = p ? `\u6A19\u6E96\u5C3A\u5BF8\uFF1A${p.w} \xD7 ${p.h} px` : "";
   if (!p) {
     c.status.className = "badge bad";
-    c.status.textContent = "\u672A\u627E\u5230\u5C0D\u61C9\u5C3A\u5BF8\uFF0C\u8ACB\u81EA\u884C\u9078\u64C7\u7248\u4F4D";
-    c.warning.textContent = "\u9078\u64C7\u9810\u671F\u7248\u4F4D\u5F8C\uFF0C\u5373\u53EF\u67E5\u770B\u5C3A\u5BF8\u5DEE\u7570\u8207\u906E\u7F69\u3002";
+    c.status.textContent = "\u672A\u627E\u5230\u76F8\u540C\u5C3A\u5BF8\u6216\u6BD4\u4F8B\u7684\u7248\u4F4D";
+    c.warning.textContent = "\u8ACB\u81F3\u7248\u4F4D\u8A2D\u5B9A\u65B0\u589E\u5C0D\u61C9\u7248\u4F4D\uFF0C\u6216\u78BA\u8A8D\u7D20\u6750\u5C3A\u5BF8\u3002";
     c.save.disabled = true;
     c.maskImg.hidden = true;
     c.mask = null;
     return;
   }
-  let good = c.w === p.w && c.h === p.h;
-  c.status.className = "badge" + (good ? "" : " bad");
-  c.status.textContent = good ? "\u2713 \u5C3A\u5BF8\u7B26\u5408" : `\u26A0 \u5C3A\u5BF8\u4E0D\u7B26 \xB7 \u5BEC ${signed(c.w - p.w)} px / \u9AD8 ${signed(c.h - p.h)} px`;
+  let good = c.w === p.w && c.h === p.h, proportional = !good && sameRatio(c, p);
+  c.status.className = "badge" + (good ? "" : proportional ? " proportional" : " bad");
+  c.status.textContent = good ? "\u2713 \u5C3A\u5BF8\u7B26\u5408" : proportional ? "\u26A0 \u7B49\u6BD4\u4F8B\u7B26\u5408\uFF08\u50CF\u7D20\u5C3A\u5BF8\u4E0D\u540C\uFF09" : `\u26A0 \u5C3A\u5BF8\u4E0D\u7B26 \xB7 \u5BEC ${signed(c.w - p.w)} px / \u9AD8 ${signed(c.h - p.h)} px`;
   c.detail.textContent = `${c.w} \xD7 ${c.h} px \xB7 ${c.file.type.split("/")[1].toUpperCase()}`;
   c.save.disabled = true;
   c.maskImg.hidden = true;
   c.mask = null;
-  c.warning.textContent = p.mask ? good ? "" : "\u5C3A\u5BF8\u4E0D\u7B26\uFF0C\u906E\u7F69\u4EE5\u539F\u5716\u6BD4\u4F8B\u7E2E\u653E\uFF0C\u50C5\u4F9B\u53C3\u8003\u3002" : "\u5C1A\u672A\u8A2D\u5B9A\u906E\u7F69\uFF0C\u66AB\u7121\u6CD5\u5132\u5B58\u5408\u6210\u5716\u3002";
+  c.warning.textContent = (proportional ? `\u7D20\u6750 ${c.w} \xD7 ${c.h} px\uFF0C\u6A19\u6E96 ${p.w} \xD7 ${p.h} px\uFF1B\u7B49\u6BD4\u4F8B\u7B26\u5408\uFF0C\u906E\u7F69\u4F9D\u7D20\u6750\u5C3A\u5BF8\u7E2E\u653E\u3002` : "") + (p.mask ? good || proportional ? "" : "\u5C3A\u5BF8\u4E0D\u7B26\uFF0C\u906E\u7F69\u4EE5\u539F\u5716\u6BD4\u4F8B\u7E2E\u653E\uFF0C\u50C5\u4F9B\u53C3\u8003\u3002" : "\u5C1A\u672A\u8A2D\u5B9A\u906E\u7F69\uFF0C\u66AB\u7121\u6CD5\u5132\u5B58\u5408\u6210\u5716\u3002");
   if (p.mask) try {
     let image = await imgLoad(p.mask);
     if (rev !== c.rev || !cards.includes(c)) return;
@@ -897,12 +905,53 @@ function editor(id) {
   $("#mask").value = "";
   $("#maskStatus").textContent = editing?.mask ? "\u5DF2\u6709\u906E\u7F69\uFF1B\u672A\u9078\u65B0\u6A94\u6848\u6703\u4FDD\u7559\u539F\u906E\u7F69\u3002" : "\u5C1A\u672A\u8A2D\u5B9A\u906E\u7F69\uFF0C\u53EF\u4E4B\u5F8C\u88DC\u4E0A\u3002";
   $("#delete").disabled = !editing;
+  $("#savePlacement").textContent = editing ? "\u5132\u5B58\u4FEE\u6539" : "\u65B0\u589E\u7248\u4F4D";
+  previewMask(editing?.mask || null);
+}
+var previewRevision = 0;
+async function previewMask(src) {
+  const revision = ++previewRevision, img = $("#maskPreview");
+  img.hidden = !src;
+  $("#maskPreviewEmpty").hidden = !!src;
+  $("#maskPreviewCaption").textContent = src ? "\u8B80\u53D6\u906E\u7F69\u2026" : "\u5C1A\u672A\u8A2D\u5B9A PNG \u906E\u7F69";
+  if (!src) {
+    img.removeAttribute("src");
+    return;
+  }
+  img.src = src;
+  try {
+    const image = await imgLoad(src);
+    if (revision !== previewRevision) return;
+    const width = +$("#width").value, height = +$("#height").value;
+    $("#maskPreviewCaption").textContent = `PNG\uFF1A${image.naturalWidth} \xD7 ${image.naturalHeight} px` + (image.naturalWidth !== width || image.naturalHeight !== height ? " \xB7 \u26A0 \u8207\u7248\u4F4D\u5C3A\u5BF8\u4E0D\u7B26" : "");
+  } catch (e) {
+    if (revision !== previewRevision) return;
+    img.hidden = true;
+    $("#maskPreviewCaption").textContent = "\u906E\u7F69\u7121\u6CD5\u8F09\u5165\uFF0C\u8ACB\u91CD\u65B0\u4E0A\u50B3 PNG";
+  }
 }
 function editMenu(id) {
-  $("#editSelect").replaceChildren(...placements.map((p) => new Option(p.name, p.id)), new Option("\uFF0B \u65B0\u589E\u7248\u4F4D", "new"));
-  $("#editSelect").value = id || "new";
+  $("#editSelect").replaceChildren(new Option("\u8ACB\u9078\u64C7\u65E2\u6709\u7248\u4F4D", ""), ...placements.map((p) => new Option(p.name, p.id)));
+  $("#editSelect").value = placements.some((p) => p.id === id) ? id : "";
   editor($("#editSelect").value);
 }
+$("#addPlacement").onclick = () => {
+  editMenu();
+  $("#name").focus();
+};
+$("#mask").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) {
+    previewMask(editing?.mask || null);
+    return;
+  }
+  try {
+    if (f.type !== "image/png") throw Error("\u906E\u7F69\u8ACB\u4F7F\u7528 PNG");
+    await previewMask(await dataURL(f));
+  } catch (e2) {
+    toast(e2.message);
+  }
+};
 $("#settings").onclick = () => {
   editMenu(placements[0]?.id);
   $("#dialog").showModal();
@@ -913,7 +962,7 @@ $("#edit").onsubmit = async (e) => {
   e.preventDefault();
   let w = +$("#width").value, h = +$("#height").value, name = $("#name").value.trim();
   if (!name || !Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 2e4 || h > 2e4) return toast("\u8ACB\u8F38\u5165\u6709\u6548\u540D\u7A31\u53CA\u6574\u6578\u5C3A\u5BF8");
-  let mask = editing?.mask || null;
+  let mask = editing?.mask || null, wasNew = !editing;
   try {
     let f = $("#mask").files[0];
     if (f) {
@@ -934,7 +983,7 @@ $("#edit").onsubmit = async (e) => {
     }
     menus(item.id);
     editMenu(item.id);
-    toast("\u7248\u4F4D\u5DF2\u5132\u5B58");
+    toast(wasNew ? `\u65B0\u589E ${name} \u7248\u4F4D\u6210\u529F` : `\u5DF2\u66F4\u65B0 ${name} \u7248\u4F4D`);
   } catch (e2) {
     toast(e2.message);
   }

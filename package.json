@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "build": "esbuild src.mjs --bundle --format=esm --outfile=dist/app.js",
-    "check": "node --check src.mjs && node --check dist/app.js"
+    "check": "node --check src.mjs && node --check dist/app.js",
+    "test": "node verify.mjs"
   },
   "keywords": [],
   "author": "",
