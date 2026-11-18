@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #243830;
+  --color-muted: #6b776d;
+  --color-paper: #f5f6f1;
+  --color-line: #d8dfd3;
+  --color-forest: #344e36;
+}
+
+@layer base {
+  body {
+    @apply m-0 bg-paper font-sans text-ink antialiased;
+  }
+  button {
+    @apply cursor-pointer disabled:cursor-default disabled:opacity-40;
+  }
+  input[type="range"],
+  input[type="checkbox"] {
+    accent-color: #5a7542;
+  }
+  dialog::backdrop {
+    background: #142c225c;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply rounded-lg border border-line bg-white px-4 py-2.5 text-[13px] text-forest transition hover:bg-[#edf2e6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest;
+  }
+  .btn-primary {
+    @apply rounded-lg border border-forest bg-forest px-4 py-2.5 text-[13px] text-white transition hover:bg-[#456348] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest;
+  }
+  .field {
+    @apply w-full rounded-lg border border-line bg-white p-2.5 text-sm text-ink;
+  }
+  .field-label {
+    @apply flex min-w-0 flex-col gap-2 text-[13px];
+  }
+  .note {
+    @apply text-xs leading-7 text-muted;
+  }
+  .checkerboard {
+    background: repeating-conic-gradient(#e5e9df 0% 25%, #f9faf7 0% 50%) 50% /
+      18px 18px;
+  }
+}
