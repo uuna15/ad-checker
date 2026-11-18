@@ -652,17 +652,25 @@ function current(c) {
 function sameRatio(c, p) {
   return c.w * p.h === c.h * p.w;
 }
+function matchRank(c, p) {
+  if (c.w === p.w && c.h === p.h) return 0;
+  if (sameRatio(c, p)) return 1;
+  if (Math.abs(c.w - p.w) <= 2 && Math.abs(c.h - p.h) <= 2) return 2;
+  return 3;
+}
 function eligible(c) {
-  return placements.filter((p) => sameRatio(c, p)).sort((a, b) => Number(b.w === c.w && b.h === c.h) - Number(a.w === c.w && a.h === c.h));
+  return placements.filter((p) => matchRank(c, p) < 3).sort((a, b) => matchRank(c, a) - matchRank(c, b) || Math.abs(c.w - a.w) + Math.abs(c.h - a.h) - (Math.abs(c.w - b.w) + Math.abs(c.h - b.h)));
 }
 function matchPlacement(c) {
-  const matches = eligible(c), exact = matches.filter((p) => p.w === c.w && p.h === c.h), pool = exact.length ? exact : matches;
-  return (pool.find((p) => p.name.toLowerCase() === "fullhouse") || pool[0])?.id || null;
+  const matches = eligible(c);
+  if (!matches.length) return null;
+  const pool = matches.filter((p) => matchRank(c, p) === matchRank(c, matches[0]));
+  return (pool.find((p) => p.name.toLowerCase() === "fullhouse") || pool[0]).id;
 }
 function cardMenu(c) {
   const matches = eligible(c);
   if (!matches.some((p) => p.id === c.placementId)) c.placementId = matchPlacement(c);
-  c.placementSelect.replaceChildren(...matches.length ? matches.map((p) => new Option(`${p.name} \xB7 ${p.w} \xD7 ${p.h}${p.w === c.w && p.h === c.h ? "" : "\uFF08\u26A0 \u7B49\u6BD4\u4F8B\uFF09"}`, p.id)) : [new Option("\u7121\u76F8\u540C\u5C3A\u5BF8\u6216\u6BD4\u4F8B\u7684\u7248\u4F4D", "")]);
+  c.placementSelect.replaceChildren(...matches.length ? matches.map((p) => new Option(`${p.name} \xB7 ${p.w} \xD7 ${p.h}${p.w === c.w && p.h === c.h ? "" : sameRatio(c, p) ? "\uFF08\u26A0 \u7B49\u6BD4\u4F8B\uFF09" : "\uFF08\u26A0 \u63A5\u8FD1\u5C3A\u5BF8\uFF09"}`, p.id)) : [new Option("\u7121\u76F8\u540C\u3001\u7B49\u6BD4\u4F8B\u6216\u63A5\u8FD1\u5C3A\u5BF8\u7684\u7248\u4F4D", "")]);
   c.placementSelect.value = c.placementId || "";
   c.placementSelect.disabled = !matches.length;
 }
@@ -681,7 +689,7 @@ async function apply(c) {
   c.standard.textContent = p ? `\u6A19\u6E96\u5C3A\u5BF8\uFF1A${p.w} \xD7 ${p.h} px` : "";
   if (!p) {
     c.status.className = "badge bad";
-    c.status.textContent = "\u672A\u627E\u5230\u76F8\u540C\u5C3A\u5BF8\u6216\u6BD4\u4F8B\u7684\u7248\u4F4D";
+    c.status.textContent = "\u672A\u627E\u5230\u76F8\u540C\u3001\u7B49\u6BD4\u4F8B\u6216\u63A5\u8FD1\u5C3A\u5BF8\u7684\u7248\u4F4D";
     c.warning.textContent = "\u8ACB\u81F3\u7248\u4F4D\u8A2D\u5B9A\u65B0\u589E\u5C0D\u61C9\u7248\u4F4D\uFF0C\u6216\u78BA\u8A8D\u7D20\u6750\u5C3A\u5BF8\u3002";
     c.save.disabled = true;
     c.maskImg.hidden = true;

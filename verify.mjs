@@ -7,7 +7,7 @@ w.parseGIF=parseGIF;w.decompressFrames=decompressFrames;w.confirm=()=>true;w.URL
 w.HTMLCanvasElement.prototype.getContext=function(){return{drawImage(){},clearRect(){},putImageData(){},getImageData:(x,y,width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)})}};
 w.HTMLCanvasElement.prototype.toBlob=function(cb){cb(new w.Blob(['PNG']))};w.HTMLAnchorElement.prototype.click=function(){w.lastDownload=this.download};
 w.ImageData=class{constructor(data,width,height){Object.assign(this,{data,width,height})}};
-w.Image=class{set src(src){this.naturalWidth=src.includes('square')?1:src.includes('half')?480:960;this.naturalHeight=src.includes('square')?1:src.includes('150')?450:src.includes('unknown')?2000:src.includes('half')?1040:2080;queueMicrotask(()=>this.onload())}};
+w.Image=class{set src(src){this.naturalWidth=src.includes('near')?601:src.includes('square')?1:src.includes('half')?480:960;this.naturalHeight=src.includes('near')?501:src.includes('square')?1:src.includes('150')?450:src.includes('unknown')?2000:src.includes('half')?1040:2080;queueMicrotask(()=>this.onload())}};
 let saved;w.indexedDB={open(){let r={result:{transaction(){let t={objectStore(){return{get(){let q={};queueMicrotask(()=>{q.result=saved;q.onsuccess()});return q},put(value){saved=value;queueMicrotask(()=>t.oncomplete())}}}};return t}}};queueMicrotask(()=>r.onsuccess());return r}};
 let code=readFileSync('src.mjs','utf8').replace(/^import .*?;\n/,'');
 const checks=`
@@ -43,6 +43,15 @@ assert.equal(cards[0].placementId,'p1','settings update preserves manual selecti
 assert.equal(cards[1].placementId,'p2');
 await $('#delete').onclick();assert.equal(placements.length,9);
 editMenu('p1');await $('#delete').onclick();assert.equal(cards[0].placementId,'p0','deleted selection rematches');
+placements.push({id:'pcn-test',name:'PCN_300x250',w:600,h:500,mask:null});
+await add({name:'near.jpg',type:'image/jpeg',size:1});await new Promise(r=>setTimeout(r,0));
+const near=cards.at(-1);assert.equal(near.placementId,'pcn-test','601x501 matches expected 600x500 placement');
+assert.match(near.status.textContent,/尺寸不符/);assert.ok(near.status.textContent.includes('寬 +1 px / 高 +1 px'));assert.ok(!near.status.textContent.includes('等比例符合'));
+assert.equal(near.save.disabled,true,'missing PNG still disables export');
+assert.match(near.placementSelect.selectedOptions[0].textContent,/接近尺寸/);
+assert.equal(matchPlacement({w:598,h:498}),'pcn-test','negative tolerance boundary');
+assert.ok(!eligible({w:603,h:501}).some(p=>p.id==='pcn-test'),'outside tolerance is excluded');
+assert.equal(matchPlacement({w:600,h:500}),'pcn-test');assert.equal(matchPlacement({w:1200,h:1000}),'pcn-test','exact ratio still supported');
 $('#clear').onclick();assert.equal(cards.length,0);assert.equal($('#count').textContent,'0');
 console.log('PASS: size-filtered menus, proportional warning and export, independent masks, GIF, add button and named toast, existing mask preview, settings retention');
 
