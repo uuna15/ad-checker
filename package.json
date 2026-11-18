@@ -1,0 +1,21 @@
+{
+  "name": "ad-checker",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "esbuild src.mjs --bundle --format=esm --outfile=dist/app.js",
+    "check": "node --check src.mjs && node --check dist/app.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "gifuct-js": "^2.1.2"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

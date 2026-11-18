@@ -1,0 +1,27 @@
+import {JSDOM} from 'jsdom';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {parseGIF,decompressFrames} from 'gifuct-js';
+const dom=new JSDOM(readFileSync('dist/index.html','utf8'),{url:'http://localhost',runScripts:'outside-only'}),w=dom.window;
+w.parseGIF=parseGIF;w.decompressFrames=decompressFrames;w.confirm=()=>true;w.URL.createObjectURL=()=> 'blob:test';w.URL.revokeObjectURL=()=>{};
+w.HTMLCanvasElement.prototype.getContext=function(){return{drawImage(){},clearRect(){},putImageData(){},getImageData:(x,y,width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)})}};
+w.HTMLCanvasElement.prototype.toBlob=function(cb){cb(new w.Blob(['PNG']))};w.HTMLAnchorElement.prototype.click=function(){w.lastDownload=this.download};
+w.ImageData=class{constructor(data,width,height){Object.assign(this,{data,width,height})}};
+w.Image=class{set src(src){this.naturalWidth=960;this.naturalHeight=2080;queueMicrotask(()=>this.onload())}};
+let saved;w.indexedDB={open(){let r={result:{transaction(){let t={objectStore(){return{get(){let q={};queueMicrotask(()=>{q.result=saved;q.onsuccess()});return q},put(value){saved=value;queueMicrotask(()=>t.oncomplete())}}}};return t}}};queueMicrotask(()=>r.onsuccess());return r}};
+let code=readFileSync('src.mjs','utf8').replace(/^import .*?;\n/,'');
+const checks=`
+assert.equal(placements.length,8);
+const file={name:'test.gif',type:'image/gif',size:64,arrayBuffer:async()=>gifBytes.buffer.slice(gifBytes.byteOffset,gifBytes.byteOffset+gifBytes.byteLength)};
+await add(file);await new Promise(r=>setTimeout(r,0));
+assert.equal(cards.length,1);assert.equal(cards[0].frames.length,2);assert.equal(cards[0].save.disabled,false);assert.match(cards[0].status.textContent,/尺寸不符/);assert.match(cards[0].status.textContent,/-959/);
+paint(cards[0],1);save(cards[0]);assert.match(window.lastDownload,/frame-2_overlay.png$/);assert.equal(cards[0].playing,false);
+$('#placement').value='p6';update();assert.equal(cards[0].save.disabled,true);assert.match(cards[0].warning.textContent,/尚未設定遮罩/);
+$('#placement').value='p0';update();await new Promise(r=>setTimeout(r,0));assert.equal(cards[0].save.disabled,false);
+editMenu('new');$('#name').value='新增測試';$('#width').value=300;$('#height').value=250;await $('#edit').onsubmit({preventDefault(){}});assert.equal(placements.length,9);assert.equal(current().name,'新增測試');assert.equal(current().mask,null);
+await $('#delete').onclick();assert.equal(placements.length,8);
+$('#clear').onclick();assert.equal(cards.length,0);assert.equal($('#count').textContent,'0');
+console.log('PASS: 8 版位、GIF 解碼與畫格儲存、尺寸差異、缺漏遮罩、版位新增刪除、清空素材');
+`;
+w.assert=assert;w.gifBytes=Uint8Array.from(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64'));let a=w.gifBytes,start=a.indexOf(33);w.gifBytes=Uint8Array.from([...a.slice(0,start),...a.slice(start,-1),...a.slice(start,-1),59]);
+await w.eval('(async()=>{'+code+'\n'+checks+'})()');w.close();
