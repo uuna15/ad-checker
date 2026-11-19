@@ -2,3 +2,7 @@ node_modules/
 .DS_Store
 
 .test-cache/
+
+# Vite build output and local cache
+dist/
+.vite/

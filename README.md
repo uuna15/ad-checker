@@ -37,7 +37,7 @@ index.html                        網頁入口
 vite.config.js                    React / Tailwind / 開發伺服器設定
 ```
 
-請修改 `src` 與 `public`，`dist` 是自動產生的發佈檔案，下次 build 會重新產生。
+請修改 `src` 與 `public`。`dist` 不保留在開發檔案中，執行 `npm run build` 時會自動產生；測試暫存也會在測試結束時自動清除。
 
 ## 指令
 

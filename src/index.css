@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
   --color-ink: #243830;
@@ -15,8 +15,8 @@
   button {
     @apply cursor-pointer disabled:cursor-default disabled:opacity-40;
   }
-  input[type="range"],
-  input[type="checkbox"] {
+  input[type='range'],
+  input[type='checkbox'] {
     accent-color: #5a7542;
   }
   dialog::backdrop {

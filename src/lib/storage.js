@@ -1,3 +1,5 @@
+import { defaultPlacements, addMissingPCNPlacements } from "./defaults.js";
+
 // Keep this database, store and key unchanged so existing PCN settings survive.
 let database;
 function openDatabase() {
@@ -18,12 +20,24 @@ function openDatabase() {
 export async function loadPlacements() {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const request = db
-      .transaction("settings")
-      .objectStore("settings")
-      .get("placements");
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    // A one-time migration preserves manual edits and later deletions.
+    const transaction = db.transaction("settings", "readwrite");
+    const store = transaction.objectStore("settings");
+    const migration = store.get("pcn-presets-v1");
+    const request = store.get("placements");
+    let result;
+    request.onsuccess = () => {
+      result = request.result;
+      if (migration.result !== true) {
+        result = addMissingPCNPlacements(result ?? defaultPlacements);
+        store.put(result, "placements");
+        store.put(true, "pcn-presets-v1");
+      }
+    };
+    transaction.oncomplete = () => resolve(result);
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () =>
+      reject(transaction.error || Error("設定未能讀取"));
   });
 }
 
