@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import CreativeCard from './components/CreativeCard.jsx';
-import PlacementSettings from './components/PlacementSettings.jsx';
-import Toast from './components/Toast.jsx';
-import { defaultPlacements } from './lib/defaults.js';
-import { readCreative } from './lib/media.js';
-import { loadPlacements, savePlacements } from './lib/storage.js';
+import { useCallback, useEffect, useRef, useState } from "react";
+import CreativeCard from "./components/CreativeCard.jsx";
+import PlacementSettings from "./components/PlacementSettings.jsx";
+import Toast from "./components/Toast.jsx";
+import { defaultPlacements } from "./lib/defaults.js";
+import { readCreative } from "./lib/media.js";
+import { loadPlacements, savePlacements } from "./lib/storage.js";
 
 export default function App() {
   const [placements, setPlacements] = useState(defaultPlacements);
@@ -15,7 +15,7 @@ export default function App() {
   const [showOverlay, setShowOverlay] = useState(true);
   const [opacity, setOpacity] = useState(1);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState("");
   const inputRef = useRef(null);
   const uploadLock = useRef(false);
   const toastTimer = useRef(null);
@@ -23,7 +23,7 @@ export default function App() {
   const notify = useCallback((message) => {
     setToast(message);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(''), 5000);
+    toastTimer.current = setTimeout(() => setToast(""), 5000);
   }, []);
 
   useEffect(() => {
@@ -33,7 +33,7 @@ export default function App() {
         if (!cancelled && saved) setPlacements(saved);
       })
       .catch(() => {
-        if (!cancelled) notify('無法讀取瀏覽器儲存空間，設定將無法保留');
+        if (!cancelled) notify("無法讀取瀏覽器儲存空間，設定將無法保留");
       })
       .finally(() => {
         if (!cancelled) setReady(true);
@@ -45,9 +45,10 @@ export default function App() {
   }, [notify]);
 
   async function upload(files) {
-    if (!ready) return;
-    if (uploadLock.current) return notify('素材處理中，請稍候');
+    if (!ready || files.length === 0) return;
+    if (uploadLock.current) return notify("素材處理中，請稍候");
     uploadLock.current = true;
+    setCreatives([]);
     setLoading(true);
     try {
       for (const file of files) {
@@ -61,7 +62,7 @@ export default function App() {
     } finally {
       uploadLock.current = false;
       setLoading(false);
-      if (inputRef.current) inputRef.current.value = '';
+      if (inputRef.current) inputRef.current.value = "";
     }
   }
 
@@ -124,7 +125,7 @@ export default function App() {
           tabIndex={0}
           aria-label="匯入素材"
           onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
+            if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               inputRef.current.click();
             }
@@ -139,17 +140,17 @@ export default function App() {
             setDragging(false);
             upload([...event.dataTransfer.files]);
           }}
-          className={`mt-5 flex cursor-pointer flex-col items-center gap-2.5 rounded-2xl border-2 border-dashed border-[#b4c3a5] px-5 py-9 text-center transition hover:bg-[#e1e9d6] ${dragging ? 'bg-[#e1e9d6]' : 'bg-[#edf1e6]'}`}
+          className={`mt-5 flex cursor-pointer flex-col items-center gap-2.5 rounded-2xl border-2 border-dashed border-[#b4c3a5] px-5 py-9 text-center transition hover:bg-[#e1e9d6] ${dragging ? "bg-[#e1e9d6]" : "bg-[#edf1e6]"}`}
         >
           <span className="flex size-11 items-center justify-center rounded-xl bg-white text-2xl">
             ＋
           </span>
           <strong>
             {!ready
-              ? '正在讀取版位設定…'
+              ? "正在讀取版位設定…"
               : loading
-                ? '正在讀取素材…'
-                : '將素材拖到這裡'}
+                ? "正在讀取素材…"
+                : "將素材拖到這裡"}
           </strong>
           <span className="text-xs text-[#7a8770]">
             或點擊選擇檔案 · JPG / PNG / GIF · 可一次多張
@@ -167,7 +168,7 @@ export default function App() {
 
         <div className="mt-8 flex items-center justify-between">
           <h2 className="text-lg font-semibold">
-            素材預覽{' '}
+            素材預覽{" "}
             <span className="ml-1 rounded-full bg-[#e3e9db] px-2.5 py-1 text-xs">
               {creatives.length}
             </span>
@@ -189,6 +190,11 @@ export default function App() {
             <CreativeCard
               key={creative.id}
               creative={creative}
+              onRemove={() =>
+                setCreatives((current) =>
+                  current.filter((item) => item.id !== creative.id),
+                )
+              }
               placements={placements}
               showOverlay={showOverlay}
               opacity={opacity}

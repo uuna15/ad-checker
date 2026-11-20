@@ -13,6 +13,7 @@ export default function CreativeCard({
   showOverlay,
   opacity,
   notify,
+  onRemove,
 }) {
   const canvasRef = useRef(null);
   const [selectedId, setSelectedId] = useState(() =>
@@ -29,6 +30,24 @@ export default function CreativeCard({
     : defaultPlacementId(creative, placements);
   const placement = options.find((p) => p.id === placementId);
   const result = inspection(creative, placement);
+  const status = {
+    exact: {
+      label: "尺寸符合",
+      classes: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    },
+    proportional: {
+      label: "等比例符合",
+      classes: "border-amber-200 bg-amber-50 text-amber-800",
+    },
+    mismatch: {
+      label: "尺寸不符",
+      classes: "border-red-200 bg-red-50 text-red-800",
+    },
+    missing: {
+      label: "未對應版位",
+      classes: "border-slate-200 bg-slate-50 text-slate-700",
+    },
+  }[result.kind];
   const isAnimated = creative.frames.length > 1;
   const maskReady = maskState?.placement === placement && maskState?.image;
   const maskError = maskState?.placement === placement ? maskState?.error : "";
@@ -93,7 +112,28 @@ export default function CreativeCard({
   }
 
   return (
-    <article className="overflow-hidden rounded-xl border border-line bg-white">
+    <article className="relative overflow-hidden rounded-xl border border-line bg-white">
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`刪除素材 ${creative.file.name}`}
+          title="刪除素材"
+          className="absolute right-2 top-2 z-10 flex size-8 items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-sm transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            className="size-4"
+          >
+            <path d="m5 5 10 10M15 5 5 15" />
+          </svg>
+        </button>
+      )}
       <div className="checkerboard flex h-[310px] items-center justify-center p-[18px]">
         <div className="relative flex max-h-full max-w-full items-center justify-center">
           <canvas
@@ -114,11 +154,44 @@ export default function CreativeCard({
         </div>
       </div>
       <div className="p-[18px]">
-        <h3 className="mb-3 break-all text-sm font-semibold">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h3 className="min-w-0 break-words text-xl font-semibold text-ink">
+            {placement?.name || "尚未對應版位"}
+          </h3>
+          <span
+            title={result.label}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-medium ${status.classes}`}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              className="size-4 shrink-0"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {result.kind === "exact" ? (
+                <>
+                  <circle cx="10" cy="10" r="8" />
+                  <path d="m6 10 2.5 2.5L14 7" />
+                </>
+              ) : (
+                <>
+                  <path d="m10 2 8.5 15H1.5L10 2Z" />
+                  <path d="M10 7v4m0 3v.2" />
+                </>
+              )}
+            </svg>
+            {status.label}
+          </span>
+        </div>
+        <p className="mb-4 break-all text-sm text-muted">
           {creative.file.name}
-        </h3>
+        </p>
         <label className="field-label mb-3 text-muted">
-          版位／遮罩
+          切換版位／遮罩
           <select
             value={placementId || ""}
             onChange={(event) => setSelectedId(event.target.value)}
@@ -136,20 +209,26 @@ export default function CreativeCard({
             )}
           </select>
         </label>
-        {placement && (
-          <p className="mb-2 text-xs text-muted">
-            標準尺寸：{placement.w} × {placement.h} px
-          </p>
+        <dl className="mb-3 grid grid-cols-2 gap-3 rounded-lg bg-paper p-3 text-sm">
+          <div>
+            <dt className="mb-1 text-muted">素材尺寸</dt>
+            <dd className="font-medium">
+              {creative.w} × {creative.h} px
+            </dd>
+            <dd className="mt-1 text-xs text-muted">
+              {creative.file.type.split("/")[1].toUpperCase()}
+            </dd>
+          </div>
+          <div>
+            <dt className="mb-1 text-muted">標準尺寸</dt>
+            <dd className="font-medium">
+              {placement ? `${placement.w} × ${placement.h} px` : "—"}
+            </dd>
+          </div>
+        </dl>
+        {result.kind === "mismatch" && (
+          <p className="mb-2 text-sm text-red-800">{result.label}</p>
         )}
-        <p
-          className={`text-xs ${result.kind === "exact" ? "text-[#56773a]" : result.kind === "proportional" ? "text-[#98671d]" : "text-[#a45a32]"}`}
-        >
-          {result.label}
-        </p>
-        <p className="my-2 text-xs text-muted">
-          {creative.w} × {creative.h} px ·{" "}
-          {creative.file.type.split("/")[1].toUpperCase()}
-        </p>
         {result.note && <p className="note">{result.note}</p>}
         {placement && !placement.mask && (
           <p className="note">尚未設定遮罩，暫無法儲存合成圖。</p>

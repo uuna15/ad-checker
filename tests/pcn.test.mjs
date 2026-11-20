@@ -33,9 +33,9 @@ test("migration adds missing PCN presets without duplicating or changing custom 
   assert.deepEqual(addMissingPCNPlacements(result), result);
 });
 
-test('renamed placement labels still point to existing PNG files', async () => {
-  const { access } = await import('node:fs/promises');
-  for (const placement of defaultPlacements.filter(p=>p.mask)) {
-    await access(new URL('../public/'+placement.mask, import.meta.url));
+test("renamed placement labels still point to existing PNG files", async () => {
+  const { access } = await import("node:fs/promises");
+  for (const placement of defaultPlacements.filter((p) => p.mask)) {
+    await access(new URL("../public/" + placement.mask, import.meta.url));
   }
 });

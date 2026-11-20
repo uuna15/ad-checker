@@ -21,7 +21,7 @@ export function eligiblePlacements(creative, placements) {
     .sort(
       (a, b) =>
         matchRank(creative, a) - matchRank(creative, b) ||
-        distance(a) - distance(b)
+        distance(a) - distance(b),
     );
 }
 
@@ -29,37 +29,37 @@ export function defaultPlacementId(creative, placements) {
   const matches = eligiblePlacements(creative, placements);
   if (!matches.length) return null;
   const preferred = matches.filter(
-    (p) => matchRank(creative, p) === matchRank(creative, matches[0])
+    (p) => matchRank(creative, p) === matchRank(creative, matches[0]),
   );
   return (
-    preferred.find((p) => p.name.toLowerCase() === 'fullhouse') || preferred[0]
+    preferred.find((p) => p.name.toLowerCase() === "fullhouse") || preferred[0]
   ).id;
 }
 
 export function inspection(creative, placement) {
   if (!placement)
     return {
-      kind: 'missing',
-      label: '未找到相同、等比例或接近尺寸的版位',
-      note: '請至版位設定新增對應版位，或確認素材尺寸。',
+      kind: "missing",
+      label: "未找到相同、等比例或接近尺寸的版位",
+      note: "請至版位設定新增對應版位，或確認素材尺寸。",
     };
   const rank = matchRank(creative, placement);
-  if (rank === 0) return { kind: 'exact', label: '✓ 尺寸符合', note: '' };
+  if (rank === 0) return { kind: "exact", label: "✓ 尺寸符合", note: "" };
   if (rank === 1)
     return {
-      kind: 'proportional',
-      label: '⚠ 等比例符合（像素尺寸不同）',
+      kind: "proportional",
+      label: "⚠ 等比例符合（像素尺寸不同）",
       note: `素材 ${creative.w} × ${creative.h} px，標準 ${placement.w} × ${placement.h} px；等比例符合，遮罩依素材尺寸縮放。`,
     };
   const signed = (n) => (n > 0 ? `+${n}` : String(n));
   return {
-    kind: 'mismatch',
+    kind: "mismatch",
     label: `⚠ 尺寸不符 · 寬 ${signed(creative.w - placement.w)} px / 高 ${signed(creative.h - placement.h)} px`,
-    note: '尺寸不符，遮罩以原圖比例縮放，僅供參考。',
+    note: "尺寸不符，遮罩以原圖比例縮放，僅供參考。",
   };
 }
 
 export function placementLabel(creative, placement) {
   const rank = matchRank(creative, placement);
-  return `${placement.name} · ${placement.w} × ${placement.h}${rank === 1 ? '（⚠ 等比例）' : rank === 2 ? '（⚠ 接近尺寸）' : ''}`;
+  return `${placement.name}${rank === 1 ? "（⚠ 等比例）" : rank === 2 ? "（⚠ 接近尺寸）" : ""}`;
 }
