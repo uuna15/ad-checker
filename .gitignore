@@ -6,3 +6,9 @@ node_modules/
 # Vite build output and local cache
 dist/
 .vite/
+
+# Local hosting identity and environment files
+.openai/
+.env
+.env.*
+!.env.example

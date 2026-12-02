@@ -74,3 +74,11 @@ npm run format    # 整理原始碼排版
 ## 開發依賴備註
 
 目前 npm audit 回報 Vite 使用的 picomatch 有已知 ReDoS 問題，套件來源尚未提供修補版本。開發伺服器綁定 127.0.0.1；此依賴不包含在公開網頁的執行程式中。
+
+## GitHub Pages
+
+GitHub Pages 網址：https://uuna15.github.io/ad-checker/
+
+推送到 `main` 後，GitHub Actions 會安裝依賴、執行測試與打包，再發布到 Pages。GitHub repo 的 Settings → Pages → Source 需設為 GitHub Actions。
+
+開發與 Sites 使用根目錄 `/`，GitHub Actions 打包則使用 `/ad-checker/` 路徑。客戶素材仍只在瀏覽器內處理；各網址的自行新增版位設定不會自動同步，請使用設定備份匯出／匯入。
