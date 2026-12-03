@@ -1,4 +1,8 @@
-import { defaultPlacements, addMissingPCNPlacements } from "./defaults.js";
+import {
+  defaultPlacements,
+  addMissingPCNPlacements,
+  normalizePlacementCategories,
+} from "./defaults.js";
 
 // Keep this database, store and key unchanged so existing PCN settings survive.
 let database;
@@ -34,6 +38,16 @@ export async function loadPlacements() {
         store.put(true, "pcn-presets-v1");
       }
     };
+    const originalSuccess = request.onsuccess;
+    request.onsuccess = () => {
+      originalSuccess();
+      const categorized = normalizePlacementCategories(
+        result ?? defaultPlacements,
+      );
+      if (JSON.stringify(categorized) !== JSON.stringify(result))
+        store.put(categorized, "placements");
+      result = categorized;
+    };
     transaction.oncomplete = () => resolve(result);
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () =>
@@ -45,7 +59,9 @@ export async function savePlacements(placements) {
   const db = await openDatabase();
   await new Promise((resolve, reject) => {
     const transaction = db.transaction("settings", "readwrite");
-    transaction.objectStore("settings").put(placements, "placements");
+    transaction
+      .objectStore("settings")
+      .put(normalizePlacementCategories(placements), "placements");
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () =>

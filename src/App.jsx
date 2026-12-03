@@ -4,6 +4,7 @@ import PlacementSettings from "./components/PlacementSettings.jsx";
 import Toast from "./components/Toast.jsx";
 import { defaultPlacements } from "./lib/defaults.js";
 import { readCreative } from "./lib/media.js";
+import { resolveCreative } from "./lib/matching.js";
 import { loadPlacements, savePlacements } from "./lib/storage.js";
 
 export default function App() {
@@ -71,13 +72,22 @@ export default function App() {
     setPlacements(next);
   }
 
+  const sections = ["待確認", "PMP", "PCN"].map((name) => ({
+    name,
+    items: creatives.filter(
+      (creative) =>
+        (resolveCreative(creative, placements, creative.selection).category ||
+          "待確認") === name,
+    ),
+  }));
+
   return (
     <>
       <main className="mx-auto max-w-[1250px] px-[18px] py-6 md:px-[38px] md:py-12">
         <header className="mb-9 flex items-center justify-between gap-4">
           <div>
             <small className="text-[11px] tracking-widest text-muted">
-              CREATIVE CHECK / 個人工作台
+              CREATIVE CHECK
             </small>
             <h1 className="my-3 text-[32px] font-semibold tracking-[-1.8px] md:text-[40px]">
               素材版位檢查工具
@@ -94,9 +104,9 @@ export default function App() {
 
         <section className="flex flex-wrap items-center gap-5 rounded-2xl border border-line bg-white p-6 md:gap-8">
           <div className="flex flex-col gap-2">
-            <strong className="text-[15px]">先匯入素材，自動對應尺寸</strong>
+            <strong className="text-[15px]">直接匯入素材，自動對應版位</strong>
             <small className="text-[11px] text-muted">
-              每張素材都能獨立切換版位與遮罩
+              素材僅在你的瀏覽器處理
             </small>
           </div>
           <label className="flex items-center gap-2 text-xs text-muted md:ml-auto">
@@ -181,26 +191,55 @@ export default function App() {
             清空素材
           </button>
         </div>
-        <p className="note my-4">
-          素材僅在你的瀏覽器處理。等比例素材會標示 ⚠；寬高各差 2 px
-          以內也會列出候選版位，但仍提示尺寸不符。
-        </p>
-        <div className="grid grid-cols-1 gap-5 min-[500px]:grid-cols-2 min-[800px]:grid-cols-3">
-          {creatives.map((creative) => (
-            <CreativeCard
-              key={creative.id}
-              creative={creative}
-              onRemove={() =>
-                setCreatives((current) =>
-                  current.filter((item) => item.id !== creative.id),
-                )
-              }
-              placements={placements}
-              showOverlay={showOverlay}
-              opacity={opacity}
-              notify={notify}
-            />
-          ))}
+        <div className="mt-6 space-y-10">
+          {sections
+            .filter((section) => section.items.length > 0)
+            .map((section) => (
+              <section key={section.name} aria-label={section.name}>
+                <div className="mb-4 flex items-center gap-3 border-b border-line pb-3">
+                  <h2 className="text-xl font-semibold">{section.name}</h2>
+                  <span className="rounded-full bg-white px-2.5 py-1 text-sm text-muted">
+                    {section.items.length} 張
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-5 min-[500px]:grid-cols-2 min-[800px]:grid-cols-3">
+                  {section.items.map((creative) => (
+                    <CreativeCard
+                      key={creative.id}
+                      creative={creative}
+                      onLogoPositionChange={(logoPosition) =>
+                        setCreatives((current) =>
+                          current.map((item) =>
+                            item.id === creative.id
+                              ? { ...item, logoPosition }
+                              : item,
+                          ),
+                        )
+                      }
+                      selection={creative.selection}
+                      onSelectionChange={(selection) =>
+                        setCreatives((current) =>
+                          current.map((item) =>
+                            item.id === creative.id
+                              ? { ...item, selection }
+                              : item,
+                          ),
+                        )
+                      }
+                      onRemove={() =>
+                        setCreatives((current) =>
+                          current.filter((item) => item.id !== creative.id),
+                        )
+                      }
+                      placements={placements}
+                      showOverlay={showOverlay}
+                      opacity={opacity}
+                      notify={notify}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
         </div>
         {!creatives.length && (
           <p className="py-16 text-center text-sm text-[#8a9484]">

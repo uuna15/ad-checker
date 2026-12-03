@@ -3,7 +3,14 @@ import { dataURL, download, imgLoad } from "../lib/media.js";
 import { createBackup, readBackup } from "../lib/backup.js";
 import Toast from "./Toast.jsx";
 
-const emptyForm = { id: "", name: "", w: "", h: "", mask: null };
+const emptyForm = {
+  id: "",
+  name: "",
+  w: "",
+  h: "",
+  mask: null,
+  category: "PMP",
+};
 
 export default function PlacementSettings({
   placements,
@@ -16,7 +23,9 @@ export default function PlacementSettings({
   const fileRef = useRef(null);
   const nameRef = useRef(null);
   const [form, setForm] = useState(() =>
-    placements[0] ? { ...placements[0] } : emptyForm,
+    placements[0]
+      ? { ...placements[0], category: placements[0].category || "" }
+      : emptyForm,
   );
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +48,7 @@ export default function PlacementSettings({
             });
         })
         .catch(() => {
-          if (!cancelled) setPreview({ error: "遮罩無法載入，請重新上傳 PNG" });
+          if (!cancelled) setPreview({ error: "遮罩無法載入，請重新上傳 PNG 或 WebP" });
         });
     return () => {
       cancelled = true;
@@ -47,7 +56,8 @@ export default function PlacementSettings({
   }, [form.mask]);
 
   function selectPlacement(id) {
-    setForm({ ...(placements.find((p) => p.id === id) || emptyForm) });
+    const item = placements.find((p) => p.id === id) || emptyForm;
+    setForm({ ...item, category: item.category || "" });
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -56,7 +66,7 @@ export default function PlacementSettings({
     if (!file) return;
     setBusy(true);
     try {
-      if (file.type !== "image/png") throw Error("遮罩請使用 PNG");
+      if (!["image/png", "image/webp"].includes(file.type)) throw Error("遮罩請使用 PNG 或 WebP");
       const mask = await dataURL(file);
       setForm((current) => ({ ...current, mask }));
     } catch (error) {
@@ -76,6 +86,7 @@ export default function PlacementSettings({
       h: Number(form.h),
     };
     if (
+      !["PMP", "PCN"].includes(item.category) ||
       !item.name ||
       !Number.isInteger(item.w) ||
       !Number.isInteger(item.h) ||
@@ -143,7 +154,10 @@ export default function PlacementSettings({
       const restored = await readBackup(file);
       if (!confirm("匯入會取代目前所有版位設定，確定繼續？")) return;
       await onSave(restored);
-      setForm({ ...(restored[0] || emptyForm) });
+      setForm({
+        ...(restored[0] || emptyForm),
+        category: restored[0]?.category || "PMP",
+      });
       if (fileRef.current) fileRef.current.value = "";
       notify("設定已匯入");
     } catch (error) {
@@ -215,6 +229,21 @@ export default function PlacementSettings({
             </button>
           </div>
           <label className="field-label">
+            版位分類
+            <select
+              required
+              className="field"
+              value={form.category || ""}
+              onChange={(event) => update("category", event.target.value)}
+            >
+              <option value="" disabled>
+                請選擇分類
+              </option>
+              <option value="PMP">PMP</option>
+              <option value="PCN">PCN</option>
+            </select>
+          </label>
+          <label className="field-label">
             版位名稱
             <input
               ref={nameRef}
@@ -252,11 +281,11 @@ export default function PlacementSettings({
             </label>
           </div>
           <label className="field-label">
-            替換／新增透明 PNG
+            替換／新增透明 PNG／WebP
             <input
               ref={fileRef}
               type="file"
-              accept="image/png"
+              accept="image/png,image/webp"
               onChange={chooseMask}
               className="text-xs file:mr-3 file:rounded-md file:border file:border-line file:bg-paper file:px-3 file:py-2"
             />
@@ -271,22 +300,22 @@ export default function PlacementSettings({
               {form.mask && !preview?.error ? (
                 <img
                   src={form.mask}
-                  alt="PNG 遮罩預覽"
+                  alt="遮罩預覽"
                   className="max-h-[165px] max-w-full object-contain"
                 />
               ) : (
                 <span className="text-xs text-muted">
-                  {preview?.error || "尚未設定 PNG 遮罩"}
+                  {preview?.error || "尚未設定遮罩"}
                 </span>
               )}
             </div>
             <figcaption className="p-3 text-xs text-muted">
               {preview?.error ||
                 (preview
-                  ? `PNG：${preview.width} × ${preview.height} px${mismatch ? " · ⚠ 與版位尺寸不符" : ""}`
+                  ? `遮罩：${preview.width} × ${preview.height} px${mismatch ? " · ⚠ 與版位尺寸不符" : ""}`
                   : form.mask
                     ? "讀取遮罩…"
-                    : "尚未設定 PNG 遮罩")}
+                    : "尚未設定遮罩")}
             </figcaption>
           </figure>
           <div className="flex gap-2">

@@ -1,3 +1,4 @@
+import { normalizePlacementCategories } from "./defaults.js";
 import { dataURL, imgLoad } from "./media.js";
 
 export async function createBackup(placements) {
@@ -36,14 +37,15 @@ export async function readBackup(file) {
       p.w < 1 ||
       p.h < 1 ||
       p.w > 20000 ||
-      p.h > 20000
+      p.h > 20000 ||
+      (p.category != null && !["PMP", "PCN"].includes(p.category))
     )
       throw Error("版位資料不正確");
     ids.add(p.id);
     if (p.mask) {
       if (
         typeof p.mask !== "string" ||
-        !p.mask.startsWith("data:image/png;base64,")
+        !/^data:image\/(?:png|webp);base64,/.test(p.mask)
       )
         throw Error("遮罩格式不正確");
       const image = await imgLoad(p.mask);
@@ -51,5 +53,5 @@ export async function readBackup(file) {
         throw Error("備份遮罩尺寸不符");
     }
   }
-  return data.placements;
+  return normalizePlacementCategories(data.placements);
 }

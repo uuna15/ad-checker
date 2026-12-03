@@ -35,12 +35,12 @@ test("legacy settings gain missing PCNs once, keeping edits and later deletions"
   assert.equal(migrated.length, 5);
   assert.deepEqual(
     migrated.find((p) => p.id === "mine"),
-    custom,
+    { ...custom, name: "300x250", category: "PCN" },
   );
   assert.ok(migrated.some((p) => p.id === "other"));
-  assert.equal(migrated.filter((p) => p.name === "PCN_300x250").length, 1);
+  assert.equal(migrated.filter((p) => p.name === "300x250").length, 1);
   assert.deepEqual(await loadPlacements(), migrated);
-  const removed = migrated.filter((p) => p.name !== "PCN_320x480");
+  const removed = migrated.filter((p) => p.name !== "320x480");
   await savePlacements(removed);
   assert.deepEqual(await loadPlacements(), removed);
 });

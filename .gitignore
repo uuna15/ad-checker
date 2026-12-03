@@ -12,3 +12,6 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Accidental nested repository; keep it out of this project
+/ad-checker/

@@ -96,14 +96,21 @@ export function download(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-export async function exportComposite(canvas, mask, opacity, filename) {
+export async function exportComposite(canvas, mask, opacity, filename, logo) {
   const output = document.createElement("canvas");
   output.width = canvas.width;
   output.height = canvas.height;
   const context = output.getContext("2d");
   context.drawImage(canvas, 0, 0);
-  context.globalAlpha = opacity;
-  context.drawImage(mask, 0, 0, output.width, output.height);
+  if (mask) {
+    context.globalAlpha = opacity;
+    context.drawImage(mask, 0, 0, output.width, output.height);
+  }
+  context.globalAlpha = 1;
+  if (logo) {
+    const { x, y, width, height } = logo.geometry;
+    context.drawImage(logo.image, x, y, width, height);
+  }
   const blob = await new Promise((resolve) =>
     output.toBlob(resolve, "image/png"),
   );

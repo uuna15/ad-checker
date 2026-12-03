@@ -1,11 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  defaultPlacementId,
-  eligiblePlacements,
-  inspection,
-  placementLabel,
-} from "../lib/matching.js";
-import { exportComposite, imgLoad } from "../lib/media.js";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { inspection, resolveCreative } from '../lib/matching.js';
+import { exportComposite, imgLoad } from '../lib/media.js';
+
+import { PCN_LOGO, logoGeometry } from '../lib/logo.js';
 
 export default function CreativeCard({
   creative,
@@ -14,47 +11,73 @@ export default function CreativeCard({
   opacity,
   notify,
   onRemove,
+  selection,
+  onSelectionChange,
+  onLogoPositionChange,
 }) {
   const canvasRef = useRef(null);
-  const [selectedId, setSelectedId] = useState(() =>
-    defaultPlacementId(creative, placements),
-  );
+  const [localSelection, setLocalSelection] = useState({});
+  const changeSelection = onSelectionChange || setLocalSelection;
   const [frameIndex, setFrameIndex] = useState(0);
   const [playing, setPlaying] = useState(creative.frames.length > 1);
   const [maskState, setMaskState] = useState(null);
+  const [logoState, setLogoState] = useState(null);
+  const logoPosition = creative.logoPosition || {
+    horizontal: 'right',
+    vertical: 'bottom',
+  };
+  const [localLogoPosition, setLocalLogoPosition] = useState(logoPosition);
+  const activeLogoPosition = creative.logoPosition || localLogoPosition;
   const [saving, setSaving] = useState(false);
 
-  const options = eligiblePlacements(creative, placements);
-  const placementId = options.some((p) => p.id === selectedId)
-    ? selectedId
-    : defaultPlacementId(creative, placements);
-  const placement = options.find((p) => p.id === placementId);
+  const { placement, options, category, categories, ambiguous } =
+    resolveCreative(creative, placements, selection || localSelection);
+  const logoRect =
+    category === 'PCN'
+      ? logoGeometry(creative, placement, activeLogoPosition)
+      : null;
+  const logoReady = category === 'PCN' && logoRect && logoState?.image;
   const result = inspection(creative, placement);
   const status = {
     exact: {
-      label: "尺寸符合",
-      classes: "border-emerald-200 bg-emerald-50 text-emerald-800",
+      label: '尺寸符合',
+      classes: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     },
     proportional: {
-      label: "等比例符合",
-      classes: "border-amber-200 bg-amber-50 text-amber-800",
+      label: '等比例符合',
+      classes: 'border-amber-200 bg-amber-50 text-amber-800',
     },
     mismatch: {
-      label: "尺寸不符",
-      classes: "border-red-200 bg-red-50 text-red-800",
+      label: '尺寸不符',
+      classes: 'border-red-200 bg-red-50 text-red-800',
     },
     missing: {
-      label: "未對應版位",
-      classes: "border-slate-200 bg-slate-50 text-slate-700",
+      label: '未對應版位',
+      classes: 'border-red-200 bg-red-50 text-red-800',
     },
   }[result.kind];
   const isAnimated = creative.frames.length > 1;
   const maskReady = maskState?.placement === placement && maskState?.image;
-  const maskError = maskState?.placement === placement ? maskState?.error : "";
+  const canSave =
+    category === 'PCN'
+      ? !!logoReady && (!placement?.mask || !!maskReady)
+      : !!maskReady;
+  const maskError = maskState?.placement === placement ? maskState?.error : '';
+
+  const isProblem =
+    result.kind === 'mismatch' ||
+    (result.kind === 'missing' && !ambiguous) ||
+    !!maskError;
+  const problemText =
+    result.kind === 'mismatch'
+      ? `目前尺寸為 ${creative.w} × ${creative.h} px；對應版位需 ${placement.w} × ${placement.h} px。${result.label.replace('⚠ 尺寸不符 · ', '')}`
+      : result.kind === 'missing' && !ambiguous
+        ? `目前尺寸為 ${creative.w} × ${creative.h} px，沒有對應的版位。`
+        : null;
 
   useLayoutEffect(() => {
     canvasRef.current
-      .getContext("2d")
+      .getContext('2d')
       .putImageData(creative.frames[frameIndex].image, 0, 0);
   }, [creative, frameIndex]);
 
@@ -62,7 +85,7 @@ export default function CreativeCard({
     if (!playing || !isAnimated) return;
     const timer = setTimeout(
       () => setFrameIndex((index) => (index + 1) % creative.frames.length),
-      Math.max(20, creative.frames[frameIndex].delay || 100),
+      Math.max(20, creative.frames[frameIndex].delay || 100)
     );
     return () => clearTimeout(timer);
   }, [playing, isAnimated, frameIndex, creative]);
@@ -79,7 +102,7 @@ export default function CreativeCard({
           image.naturalWidth !== placement.w ||
           image.naturalHeight !== placement.h
         )
-          throw Error("遮罩尺寸與版位不符");
+          throw Error('遮罩尺寸與版位不符');
         if (!cancelled) setMaskState({ placement, image });
       })
       .catch((error) => {
@@ -90,19 +113,39 @@ export default function CreativeCard({
     };
   }, [placement]);
 
+  useEffect(() => {
+    if (category !== 'PCN') return;
+    let cancelled = false;
+    imgLoad(PCN_LOGO)
+      .then((image) => {
+        if (!cancelled) setLogoState({ image });
+      })
+      .catch(() => {
+        if (!cancelled)
+          setLogoState({
+            error:
+              'Logo 原始檔尚未加入或無法讀取，請確認 assets/pcn-logo.webp。',
+          });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [category]);
+
   async function saveImage() {
-    if (!maskReady || saving) return;
+    if (!canSave || saving) return;
     setPlaying(false);
     setSaving(true);
-    const base = creative.file.name.replace(/\.[^.]+$/, "");
-    const name = placement.name.replace(/[\\/:*?"<>|]/g, "_");
-    const frame = isAnimated ? `_frame-${frameIndex + 1}` : "";
+    const base = creative.file.name.replace(/\.[^.]+$/, '');
+    const name = placement.name.replace(/[\\/:*?"<>|]/g, '_');
+    const frame = isAnimated ? `_frame-${frameIndex + 1}` : '';
     try {
       await exportComposite(
         canvasRef.current,
-        maskState.image,
+        maskReady ? maskState.image : null,
         opacity,
         `${base}_${name}${frame}_overlay.png`,
+        logoReady ? { image: logoState.image, geometry: logoRect } : null
       );
     } catch (error) {
       notify(error.message);
@@ -112,7 +155,11 @@ export default function CreativeCard({
   }
 
   return (
-    <article className="relative overflow-hidden rounded-xl border border-line bg-white">
+    <article
+      aria-label={`${creative.file.name} 素材卡片`}
+      data-problem={isProblem}
+      className={`relative overflow-hidden rounded-xl border bg-white ${isProblem ? 'border-red-400 ring-1 ring-red-200' : 'border-line'}`}
+    >
       {onRemove && (
         <button
           type="button"
@@ -135,20 +182,39 @@ export default function CreativeCard({
         </button>
       )}
       <div className="checkerboard flex h-[310px] items-center justify-center p-[18px]">
-        <div className="relative flex max-h-full max-w-full items-center justify-center">
+        <div
+          className="relative isolate shrink-0"
+          style={{
+            width: `min(100%, ${(274 * creative.w) / creative.h}px)`,
+            aspectRatio: `${creative.w} / ${creative.h}`,
+          }}
+        >
           <canvas
             ref={canvasRef}
             width={creative.w}
             height={creative.h}
             aria-label={`${creative.file.name} 素材預覽`}
-            className="block max-h-[274px] max-w-full object-contain"
+            className="absolute inset-0 z-0 block h-full w-full"
           />
           {maskReady && showOverlay && (
             <img
               src={placement.mask}
               alt="版位遮罩"
               style={{ opacity }}
-              className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+              className="pointer-events-none absolute inset-0 z-10 h-full w-full object-fill"
+            />
+          )}
+          {logoReady && (
+            <img
+              src={PCN_LOGO}
+              alt="PCN 公司 Logo"
+              className="pointer-events-none absolute z-20 object-contain"
+              style={{
+                left: `${(logoRect.x / creative.w) * 100}%`,
+                top: `${(logoRect.y / creative.h) * 100}%`,
+                width: `${(logoRect.width / creative.w) * 100}%`,
+                height: `${(logoRect.height / creative.h) * 100}%`,
+              }}
             />
           )}
         </div>
@@ -156,11 +222,11 @@ export default function CreativeCard({
       <div className="p-[18px]">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h3 className="min-w-0 break-words text-xl font-semibold text-ink">
-            {placement?.name || "尚未對應版位"}
+            {placement?.name || (ambiguous ? '請確認素材分類' : '尚未對應版位')}
           </h3>
           <span
             title={result.label}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-medium ${status.classes}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-medium ${ambiguous ? 'border-amber-200 bg-amber-50 text-amber-800' : status.classes}`}
           >
             <svg
               aria-hidden="true"
@@ -172,7 +238,7 @@ export default function CreativeCard({
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              {result.kind === "exact" ? (
+              {result.kind === 'exact' ? (
                 <>
                   <circle cx="10" cy="10" r="8" />
                   <path d="m6 10 2.5 2.5L14 7" />
@@ -184,56 +250,145 @@ export default function CreativeCard({
                 </>
               )}
             </svg>
-            {status.label}
+            {ambiguous ? '待確認分類' : status.label}
           </span>
         </div>
         <p className="mb-4 break-all text-sm text-muted">
           {creative.file.name}
         </p>
-        <label className="field-label mb-3 text-muted">
-          切換版位／遮罩
-          <select
-            value={placementId || ""}
-            onChange={(event) => setSelectedId(event.target.value)}
-            disabled={!options.length}
-            className="field"
-          >
-            {options.length ? (
-              options.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {placementLabel(creative, p)}
-                </option>
-              ))
-            ) : (
-              <option value="">無相同、等比例或接近尺寸的版位</option>
+        {categories.length > 1 && (
+          <div role="group" aria-label="選擇素材分類" className="mb-4">
+            <p className="mb-2 text-sm text-muted">
+              {ambiguous ? '同時符合兩類版位，請先選擇' : '素材分類'}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {categories.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={category === name}
+                  onClick={() => changeSelection({ category: name })}
+                  className={category === name ? 'btn-secondary' : 'btn'}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {options.length > 1 && (
+          <div role="group" aria-label="切換版位／遮罩" className="mb-4">
+            <p className="mb-2 text-sm text-muted">切換版位／遮罩</p>
+            <div className="flex flex-wrap gap-2">
+              {options.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={placement?.id === p.id}
+                  onClick={() =>
+                    changeSelection({ category, placementId: p.id })
+                  }
+                  className={placement?.id === p.id ? 'btn-secondary' : 'btn'}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {category === 'PCN' && (
+          <div className="mb-4">
+            <p className="mb-2 text-sm text-muted">Logo 位置</p>
+            <div className="flex flex-wrap gap-3">
+              {[
+                {
+                  axis: 'horizontal',
+                  label: 'Logo 左右位置',
+                  values: [
+                    ['left', '左'],
+                    ['right', '右'],
+                  ],
+                },
+                {
+                  axis: 'vertical',
+                  label: 'Logo 上下位置',
+                  values: [
+                    ['top', '上'],
+                    ['bottom', '下'],
+                  ],
+                },
+              ].map(({ axis, label, values }) => (
+                <Fragment key={axis}>
+                  {axis === 'vertical' && (
+                    <span aria-hidden="true" className="self-center text-muted">
+                      |
+                    </span>
+                  )}
+                  <div role="group" aria-label={label} className="flex gap-2">
+                    {values.map(([value, text]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={activeLogoPosition[axis] === value}
+                        className={
+                          activeLogoPosition[axis] === value
+                            ? 'btn-secondary'
+                            : 'btn'
+                        }
+                        onClick={() => {
+                          const next = { ...activeLogoPosition, [axis]: value };
+                          setLocalLogoPosition(next);
+                          onLogoPositionChange?.(next);
+                        }}
+                      >
+                        {text}
+                      </button>
+                    ))}
+                  </div>
+                </Fragment>
+              ))}
+            </div>
+            {!logoRect && (
+              <p className="note">
+                此版位尚未設定實際顯示尺寸，無法換算 Logo 大小與邊距。
+              </p>
             )}
-          </select>
-        </label>
-        <dl className="mb-3 grid grid-cols-2 gap-3 rounded-lg bg-paper p-3 text-sm">
-          <div>
-            <dt className="mb-1 text-muted">素材尺寸</dt>
-            <dd className="font-medium">
-              {creative.w} × {creative.h} px
-            </dd>
-            <dd className="mt-1 text-xs text-muted">
-              {creative.file.type.split("/")[1].toUpperCase()}
-            </dd>
+            {logoState?.error && (
+              <p role="alert" className="mt-2 text-sm text-red-700">
+                {logoState.error}
+              </p>
+            )}
           </div>
-          <div>
-            <dt className="mb-1 text-muted">標準尺寸</dt>
-            <dd className="font-medium">
-              {placement ? `${placement.w} × ${placement.h} px` : "—"}
-            </dd>
-          </div>
-        </dl>
-        {result.kind === "mismatch" && (
-          <p className="mb-2 text-sm text-red-800">{result.label}</p>
         )}
-        {result.note && <p className="note">{result.note}</p>}
-        {placement && !placement.mask && (
-          <p className="note">尚未設定遮罩，暫無法儲存合成圖。</p>
+        {problemText && (
+          <p
+            role="alert"
+            className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-800"
+          >
+            {problemText}
+          </p>
         )}
-        {maskError && <p className="note">遮罩無法使用：{maskError}</p>}
+        {ambiguous && (
+          <p className="mb-3 text-sm leading-6 text-muted">
+            {categories.length > 1
+              ? '選擇 PMP 或 PCN 後，即可預覽對應遮罩。'
+              : '對應版位尚未設定分類，請至版位設定選擇 PMP 或 PCN。'}
+          </p>
+        )}
+        {!placement && !ambiguous && (
+          <p className="note">請確認素材尺寸，或在版位設定新增對應版位。</p>
+        )}
+        {placement && !placement.mask && category !== 'PCN' && (
+          <p className="note">此版位尚無遮罩，可先檢查尺寸。</p>
+        )}
+        {maskError && (
+          <p
+            role="alert"
+            className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          >
+            遮罩無法使用：{maskError}
+          </p>
+        )}
         {isAnimated && (
           <div className="mt-3 flex items-center gap-2">
             <button
@@ -241,7 +396,7 @@ export default function CreativeCard({
               onClick={() => setPlaying((value) => !value)}
               aria-label="播放或暫停動畫"
             >
-              {playing ? "Ⅱ" : "▶"}
+              {playing ? 'Ⅱ' : '▶'}
             </button>
             <input
               aria-label="選擇 GIF 畫格"
@@ -262,10 +417,10 @@ export default function CreativeCard({
         )}
         <button
           className="btn-primary mt-4 w-full"
-          disabled={!maskReady || saving}
+          disabled={!canSave || saving}
           onClick={saveImage}
         >
-          {saving ? "儲存中…" : "↓ 儲存合成 PNG"}
+          {saving ? '儲存中…' : '↓ 儲存合成 PNG'}
         </button>
       </div>
     </article>

@@ -1,3 +1,5 @@
+import { placementCategory } from "./defaults.js";
+
 // A nearby size is a candidate, never an automatic pass.
 export const sameRatio = (creative, placement) =>
   creative.w * placement.h === creative.h * placement.w;
@@ -62,4 +64,49 @@ export function inspection(creative, placement) {
 export function placementLabel(creative, placement) {
   const rank = matchRank(creative, placement);
   return `${placement.name}${rank === 1 ? "（⚠ 等比例）" : rank === 2 ? "（⚠ 接近尺寸）" : ""}`;
+}
+
+export function resolveCreative(creative, placements, selection = {}) {
+  const candidates = eligiblePlacements(creative, placements);
+  const categories = [
+    ...new Set(candidates.map(placementCategory).filter(Boolean)),
+  ];
+  const selected = candidates.find(
+    (p) =>
+      p.id === selection.placementId &&
+      (!selection.category || placementCategory(p) === selection.category),
+  );
+  let category = selected ? placementCategory(selected) : null;
+  if (
+    !selected &&
+    selection.category &&
+    categories.includes(selection.category)
+  )
+    category = selection.category;
+  if (!selected && !category && candidates.length) {
+    const bestRank = matchRank(creative, candidates[0]);
+    const bestCategories = [
+      ...new Set(
+        candidates
+          .filter((p) => matchRank(creative, p) === bestRank)
+          .map(placementCategory),
+      ),
+    ];
+    if (bestCategories.length === 1) category = bestCategories[0];
+  }
+  const options = category
+    ? candidates.filter((p) => placementCategory(p) === category)
+    : [];
+  const placement =
+    selected && category
+      ? selected
+      : options.find((p) => p.id === defaultPlacementId(creative, options)) ||
+        null;
+  return {
+    category,
+    placement,
+    options,
+    categories,
+    ambiguous: !category && candidates.length > 0,
+  };
 }
