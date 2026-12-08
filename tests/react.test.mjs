@@ -419,7 +419,7 @@ test("individual deletion removes only that card, preserves other selections, an
     within(remaining[0]).getByRole("button", { name: "刪除素材 same.jpg" }),
   );
   assert.equal(view.container.querySelectorAll("article").length, 0);
-  assert.ok(screen.getByText("還沒有素材，直接拖入多張圖片即可開始。"));
+  assert.ok(screen.getByText("尚未匯入素材，拖入 ZIP 或多個素材即可開始。"));
   assert.match(
     screen.getByRole("heading", { name: /素材預覽/ }).textContent,
     /0/,
@@ -611,7 +611,9 @@ test("PMP settings group families and preserve Tap to Go variant fields", async 
   assert.ok(
     screen.getByRole("option", { name: "[In-Read] Tap to Go 2.0 · Banner" }),
   );
-  assert.ok(screen.getByRole("option", { name: "[In-Read] Tap to Go 2.0 · 彩蛋" }));
+  assert.ok(
+    screen.getByRole("option", { name: "[In-Read] Tap to Go 2.0 · 彩蛋" }),
+  );
   fireEvent.change(screen.getByLabelText("選擇版位"), {
     target: { value: "pmp-inread-tap-to-go-banner" },
   });
@@ -639,7 +641,131 @@ test("PMP settings group families and preserve Tap to Go variant fields", async 
       notify: assert.fail,
     }),
   );
-  assert.equal(screen.getByRole("heading").textContent, "[In-Read] Tap to Go 2.0");
+  assert.equal(
+    screen.getByRole("heading").textContent,
+    "[In-Read] Tap to Go 2.0",
+  );
   assert.ok(screen.getByText("Banner"));
+  cleanup();
+});
+
+test("video group shows original dimensions, MB size, duration and updates group totals after deletion", async () => {
+  await savePlacements(defaultPlacements);
+  const originalCreate = document.createElement.bind(document);
+  document.createElement = function (kind, ...args) {
+    const element = originalCreate(kind, ...args);
+    if (kind === "video") {
+      Object.defineProperties(element, {
+        videoWidth: { value: 640 },
+        videoHeight: { value: 960 },
+        duration: { value: 6.5 },
+        src: {
+          set() {
+            queueMicrotask(() => this.onloadeddata?.());
+          },
+        },
+      });
+      element.load = () => {};
+    }
+    return element;
+  };
+  try {
+    const view = render(React.createElement(App));
+    await waitFor(() =>
+      assert.equal(
+        screen.getByRole("button", { name: "版位設定" }).disabled,
+        false,
+      ),
+    );
+    const video = new File(["v"], "video.mp4", { type: "video/mp4" });
+    const image = new File(["i"], "full.jpg", { type: "image/jpeg" });
+    Object.defineProperty(video, "size", { value: 50 * 1024 * 1024 });
+    Object.defineProperty(image, "size", { value: 2 * 1024 * 1024 });
+    fireEvent.change(view.container.querySelector('input[type="file"]'), {
+      target: { files: [image, video] },
+    });
+    await waitFor(() =>
+      assert.equal(view.container.querySelectorAll("article").length, 2),
+    );
+    const region = screen.getByRole("region", { name: "影片" });
+    const card = within(region).getByRole("article");
+    assert.equal(card.dataset.problem, "false");
+    assert.equal(within(card).getByLabelText("檔案類型").textContent, "MP4");
+    assert.ok(within(card).getByText("50.00 MB · 6.50 秒"));
+    assert.ok(within(card).getByText("影片尺寸：640 × 960 px"));
+    assert.equal(
+      screen.getByLabelText("影片總檔案大小").textContent,
+      "50.00 MB",
+    );
+    assert.equal(screen.getByLabelText("PMP總檔案大小").textContent, "2.00 MB");
+    assert.equal(within(card).queryByRole("alert"), null);
+    fireEvent.click(
+      within(card).getByRole("button", { name: "刪除素材 video.mp4" }),
+    );
+    assert.equal(screen.queryByRole("region", { name: "影片" }), null);
+    assert.equal(screen.getByLabelText("PMP總檔案大小").textContent, "2.00 MB");
+  } finally {
+    document.createElement = originalCreate;
+    cleanup();
+  }
+});
+
+test("960x2080 video masks can be switched, exported as a static PNG, and removed", async () => {
+  const { default: CreativeCard } =
+    await import("../.test-cache/components/CreativeCard.mjs");
+  const creative = {
+    id: "video-mask",
+    file: { name: "video-mask.mp4", type: "video/mp4", size: 1024 },
+    w: 960,
+    h: 2080,
+    duration: 12,
+    frames: [
+      {
+        image: new ImageData(new Uint8ClampedArray(960 * 2080 * 4), 960, 2080),
+      },
+    ],
+  };
+  render(
+    React.createElement(CreativeCard, {
+      creative,
+      placements: defaultPlacements,
+      showOverlay: true,
+      opacity: 1,
+      notify: assert.fail,
+    }),
+  );
+  assert.equal(screen.queryByAltText("版位遮罩"), null);
+  assert.equal(
+    screen.getByRole("button", { name: "無遮罩" }).getAttribute("aria-pressed"),
+    "true",
+  );
+  assert.equal(screen.queryByRole("button", { name: "[In-Read] FS" }), null);
+  fireEvent.click(
+    screen.getByRole("button", { name: "[Leading] 開場動畫", exact: true }),
+  );
+  await waitFor(() =>
+    assert.equal(
+      screen.getByAltText("版位遮罩").getAttribute("src"),
+      "assets/Leading.webp",
+    ),
+  );
+  assert.equal(screen.getByRole("heading").textContent, "影片");
+  assert.equal(screen.getByRole("article").dataset.problem, "false");
+  fireEvent.click(screen.getByRole("button", { name: /儲存合成/ }));
+  await waitFor(() =>
+    assert.equal(downloads.at(-1), "video-mask_[Leading] 開場動畫_overlay.png"),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "[Full House] Basic", exact: true }),
+  );
+  await waitFor(() =>
+    assert.equal(
+      screen.getByAltText("版位遮罩").getAttribute("src"),
+      "assets/fullhouse.webp",
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "無遮罩" }));
+  assert.equal(screen.queryByAltText("版位遮罩"), null);
+  assert.equal(screen.queryByRole("button", { name: /儲存合成/ }), null);
   cleanup();
 });

@@ -1,3 +1,4 @@
+import { formatMB, isVideoCreative } from '../lib/creative-info.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { inspection, resolveCreative } from '../lib/matching.js';
 import { exportComposite, imgLoad } from '../lib/media.js';
@@ -38,8 +39,10 @@ export default function CreativeCard({
       ? logoGeometry(creative, placement, activeLogoPosition)
       : null;
   const logoReady = category === 'PCN' && logoRect && logoState?.image;
+  const isVideo = isVideoCreative(creative);
   const result = inspection(creative, placement);
   const status = {
+    video: { label: '首幀預覽', classes: 'border-line bg-paper text-muted' },
     exact: {
       label: '尺寸符合',
       classes: 'border-emerald-200 bg-emerald-50 text-emerald-800',
@@ -161,13 +164,19 @@ export default function CreativeCard({
       data-problem={isProblem}
       className={`relative flex h-full flex-col overflow-hidden rounded-xl border bg-white ${isProblem ? 'border-red-400 ring-1 ring-red-200' : 'border-line'}`}
     >
+      <span
+        className="absolute left-2 top-2 z-30 file-label"
+        aria-label="檔案類型"
+      >
+        {creative.file.name.split('.').at(-1).toUpperCase()}
+      </span>
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
           aria-label={`刪除素材 ${creative.file.name}`}
           title="刪除素材"
-          className="absolute right-2 top-2 z-10 flex size-8 items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-sm transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+          className="absolute right-2 top-2 z-10 flex size-8 items-center justify-center rounded-full border border-line bg-white/95 text-ink shadow-sm transition hover:bg-green-50 hover:text-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
         >
           <svg
             aria-hidden="true"
@@ -182,7 +191,7 @@ export default function CreativeCard({
           </svg>
         </button>
       )}
-      <div className="checkerboard flex h-[310px] shrink-0 items-center justify-center p-[18px]">
+      <div className="checkerboard flex h-77.5 shrink-0 items-center justify-center p-4.5">
         <div
           className="relative isolate shrink-0"
           style={{
@@ -220,14 +229,16 @@ export default function CreativeCard({
           )}
         </div>
       </div>
-      <div className="flex flex-1 flex-col p-[18px]">
+      <div className="flex flex-1 flex-col p-4.5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h3 className="min-w-0 break-words text-xl font-semibold text-ink">
-            {placement
-              ? placementTitle(placement, false)
-              : ambiguous
-                ? '請確認素材分類'
-                : '尚未對應版位'}
+          <h3 className="min-w-0 wrap-break-word text-xl font-semibold text-ink">
+            {isVideo
+              ? '影片'
+              : placement
+                ? placementTitle(placement, false)
+                : ambiguous
+                  ? '請確認素材分類'
+                  : '尚未對應版位'}
           </h3>
           {placement?.variant && (
             <span className="rounded bg-paper px-2 py-1 text-xs text-muted">
@@ -248,7 +259,12 @@ export default function CreativeCard({
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              {result.kind === 'exact' ? (
+              {isVideo ? (
+                <>
+                  <circle cx="10" cy="10" r="8" />
+                  <path d="m8 6 6 4-6 4V6Z" />
+                </>
+              ) : result.kind === 'exact' ? (
                 <>
                   <circle cx="10" cy="10" r="8" />
                   <path d="m6 10 2.5 2.5L14 7" />
@@ -266,6 +282,16 @@ export default function CreativeCard({
         <p className="mb-4 break-all text-sm text-muted">
           {creative.file.name}
         </p>
+        <p className="mb-4 text-sm font-medium text-ink">
+          {formatMB(creative.file.size || 0)}
+          {Number.isFinite(creative.duration) &&
+            ` · ${creative.duration.toFixed(2)} 秒`}
+        </p>
+        {isVideo && (
+          <p className="mb-4 text-sm text-muted">
+            影片尺寸：{creative.w} × {creative.h} px
+          </p>
+        )}
         {categories.length > 1 && (
           <div role="group" aria-label="選擇素材分類" className="mb-4">
             <p className="mb-2 text-sm text-muted">
@@ -286,10 +312,24 @@ export default function CreativeCard({
             </div>
           </div>
         )}
-        {options.length > 1 && (
+        {(options.length > 1 || (isVideo && options.length > 0)) && (
           <div role="group" aria-label="切換版位／遮罩" className="mb-4">
-            <p className="mb-2 text-sm text-muted">切換版位／遮罩</p>
+            <p className="mb-2 text-sm text-muted">
+              {isVideo ? '影片遮罩' : '切換版位／遮罩'}
+            </p>
             <div className="flex flex-wrap gap-2">
+              {isVideo && (
+                <button
+                  type="button"
+                  aria-pressed={!placement}
+                  className={!placement ? 'btn-secondary' : 'btn'}
+                  onClick={() =>
+                    changeSelection({ category: '影片', placementId: null })
+                  }
+                >
+                  無遮罩
+                </button>
+              )}
               {options.map((p) => (
                 <button
                   key={p.id}
@@ -385,7 +425,7 @@ export default function CreativeCard({
               : '對應版位尚未設定分類，請至版位設定選擇 PMP 或 PCN。'}
           </p>
         )}
-        {!placement && !ambiguous && (
+        {!isVideo && !placement && !ambiguous && (
           <p className="note">請確認素材尺寸，或在版位設定新增對應版位。</p>
         )}
         {placement && !placement.mask && category !== 'PCN' && (
@@ -425,15 +465,17 @@ export default function CreativeCard({
             </span>
           </div>
         )}
-        <div className="mt-auto pt-4">
-          <button
-            className="btn-primary w-full"
-            disabled={!canSave || saving}
-            onClick={saveImage}
-          >
-            {saving ? '儲存中…' : '↓ 儲存合成 PNG'}
-          </button>
-        </div>
+        {(!isVideo || placement) && (
+          <div className="mt-auto pt-4">
+            <button
+              className="btn-primary w-full"
+              disabled={!canSave || saving}
+              onClick={saveImage}
+            >
+              {saving ? '儲存中…' : '↓ 儲存合成 PNG'}
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );

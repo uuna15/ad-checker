@@ -47,4 +47,7 @@
     background: repeating-conic-gradient(#e5e9df 0% 25%, #f9faf7 0% 50%) 50% /
       18px 18px;
   }
+  .file-label {
+    @apply bg-white text-gray-500 rounded-md border border-line px-2.5 py-1 text-xs font-semibold shadow-sm;
+  }
 }

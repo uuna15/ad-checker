@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from "react";
-import { dataURL, download, imgLoad } from "../lib/media.js";
-import { createBackup, readBackup } from "../lib/backup.js";
-import Toast from "./Toast.jsx";
+import { useEffect, useRef, useState } from 'react';
+import { dataURL, download, imgLoad } from '../lib/media.js';
+import { createBackup, readBackup } from '../lib/backup.js';
+import Toast from './Toast.jsx';
 
-import { placementTitle, pmpFamilies } from "../lib/defaults.js";
+import { placementTitle, pmpFamilies } from '../lib/defaults.js';
 
 const emptyForm = {
-  id: "",
-  name: "",
-  w: "",
-  h: "",
+  id: '',
+  name: '',
+  w: '',
+  h: '',
   mask: null,
-  category: "PMP",
-  family: "",
-  variant: "",
+  category: 'PMP',
+  family: '',
+  variant: '',
 };
 
 export default function PlacementSettings({
@@ -28,8 +28,8 @@ export default function PlacementSettings({
   const nameRef = useRef(null);
   const [form, setForm] = useState(() =>
     placements[0]
-      ? { ...placements[0], category: placements[0].category || "" }
-      : emptyForm,
+      ? { ...placements[0], category: placements[0].category || '' }
+      : emptyForm
   );
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +53,7 @@ export default function PlacementSettings({
         })
         .catch(() => {
           if (!cancelled)
-            setPreview({ error: "遮罩無法載入，請重新上傳 PNG 或 WebP" });
+            setPreview({ error: '遮罩無法載入，請重新上傳 PNG 或 WebP' });
         });
     return () => {
       cancelled = true;
@@ -62,8 +62,8 @@ export default function PlacementSettings({
 
   function selectPlacement(id) {
     const item = placements.find((p) => p.id === id) || emptyForm;
-    setForm({ ...item, category: item.category || "" });
-    if (fileRef.current) fileRef.current.value = "";
+    setForm({ ...item, category: item.category || '' });
+    if (fileRef.current) fileRef.current.value = '';
   }
 
   async function chooseMask(event) {
@@ -71,8 +71,8 @@ export default function PlacementSettings({
     if (!file) return;
     setBusy(true);
     try {
-      if (!["image/png", "image/webp"].includes(file.type))
-        throw Error("遮罩請使用 PNG 或 WebP");
+      if (!['image/png', 'image/webp'].includes(file.type))
+        throw Error('遮罩請使用 PNG 或 WebP');
       const mask = await dataURL(file);
       setForm((current) => ({ ...current, mask }));
     } catch (error) {
@@ -92,7 +92,7 @@ export default function PlacementSettings({
       h: Number(form.h),
     };
     if (
-      !["PMP", "PCN"].includes(item.category) ||
+      !['PMP', 'PCN'].includes(item.category) ||
       !item.name ||
       !Number.isInteger(item.w) ||
       !Number.isInteger(item.h) ||
@@ -101,24 +101,24 @@ export default function PlacementSettings({
       item.w > 20000 ||
       item.h > 20000
     )
-      return notify("請輸入有效名稱及整數尺寸");
+      return notify('請輸入有效名稱及整數尺寸');
     setBusy(true);
     try {
       if (item.mask) {
         const image = await imgLoad(item.mask);
         if (image.naturalWidth !== item.w || image.naturalHeight !== item.h)
           throw Error(
-            `遮罩為 ${image.naturalWidth} × ${image.naturalHeight}，與版位尺寸不符`,
+            `遮罩為 ${image.naturalWidth} × ${image.naturalHeight}，與版位尺寸不符`
           );
       }
       await onSave(
         editing
           ? placements.map((p) => (p.id === item.id ? item : p))
-          : [...placements, item],
+          : [...placements, item]
       );
       setForm(item);
       notify(
-        editing ? `已更新 ${item.name} 版位` : `新增 ${item.name} 版位成功`,
+        editing ? `已更新 ${item.name} 版位` : `新增 ${item.name} 版位成功`
       );
     } catch (error) {
       notify(error.message);
@@ -128,12 +128,12 @@ export default function PlacementSettings({
   }
 
   async function remove() {
-    if (!editing || !confirm("確定刪除此版位？")) return;
+    if (!editing || !confirm('確定刪除此版位？')) return;
     setBusy(true);
     try {
       await onSave(placements.filter((p) => p.id !== form.id));
-      selectPlacement("");
-      notify("已刪除");
+      selectPlacement('');
+      notify('已刪除');
     } catch (error) {
       notify(error.message);
     } finally {
@@ -144,9 +144,9 @@ export default function PlacementSettings({
   async function backup() {
     setBusy(true);
     try {
-      download(await createBackup(placements), "creative-check-backup.json");
+      download(await createBackup(placements), 'creative-check-backup.json');
     } catch (error) {
-      notify("備份失敗：" + error.message);
+      notify('備份失敗：' + error.message);
     } finally {
       setBusy(false);
     }
@@ -158,18 +158,18 @@ export default function PlacementSettings({
     setBusy(true);
     try {
       const restored = await readBackup(file);
-      if (!confirm("匯入會取代目前所有版位設定，確定繼續？")) return;
+      if (!confirm('匯入會取代目前所有版位設定，確定繼續？')) return;
       await onSave(restored);
       setForm({
         ...(restored[0] || emptyForm),
-        category: restored[0]?.category || "PMP",
+        category: restored[0]?.category || 'PMP',
       });
-      if (fileRef.current) fileRef.current.value = "";
-      notify("設定已匯入");
+      if (fileRef.current) fileRef.current.value = '';
+      notify('設定已匯入');
     } catch (error) {
-      notify("匯入失敗：" + error.message);
+      notify('匯入失敗：' + error.message);
     } finally {
-      event.target.value = "";
+      event.target.value = '';
       setBusy(false);
     }
   }
@@ -189,7 +189,7 @@ export default function PlacementSettings({
         event.preventDefault();
         if (!busy) onClose();
       }}
-      className="fixed inset-0 m-auto max-h-[90vh] w-[460px] max-w-[95vw] overflow-y-auto rounded-2xl border border-line bg-white p-7 text-ink shadow-xl"
+      className="fixed inset-0 m-auto max-h-[90vh] w-115 max-w-[95vw] overflow-y-auto rounded-2xl border border-line bg-white p-7 text-ink shadow-xl"
     >
       <form onSubmit={save}>
         <div className="mb-5 flex items-center justify-between gap-3">
@@ -220,24 +220,24 @@ export default function PlacementSettings({
                   ...pmpFamilies.map((family) => ({
                     label: `PMP／${family}`,
                     items: placements.filter(
-                      (p) => p.category === "PMP" && p.family === family,
+                      (p) => p.category === 'PMP' && p.family === family
                     ),
                   })),
                   {
-                    label: "PMP／未分類",
+                    label: 'PMP／未分類',
                     items: placements.filter(
                       (p) =>
-                        p.category === "PMP" && !pmpFamilies.includes(p.family),
+                        p.category === 'PMP' && !pmpFamilies.includes(p.family)
                     ),
                   },
                   {
-                    label: "PCN",
-                    items: placements.filter((p) => p.category === "PCN"),
+                    label: 'PCN',
+                    items: placements.filter((p) => p.category === 'PCN'),
                   },
                   {
-                    label: "待分類",
+                    label: '待分類',
                     items: placements.filter(
-                      (p) => !["PMP", "PCN"].includes(p.category),
+                      (p) => !['PMP', 'PCN'].includes(p.category)
                     ),
                   },
                 ]
@@ -257,7 +257,7 @@ export default function PlacementSettings({
               type="button"
               className="btn whitespace-nowrap"
               onClick={() => {
-                selectPlacement("");
+                selectPlacement('');
                 nameRef.current.focus();
               }}
             >
@@ -269,8 +269,8 @@ export default function PlacementSettings({
             <select
               required
               className="field"
-              value={form.category || ""}
-              onChange={(event) => update("category", event.target.value)}
+              value={form.category || ''}
+              onChange={(event) => update('category', event.target.value)}
             >
               <option value="" disabled>
                 請選擇分類
@@ -279,14 +279,14 @@ export default function PlacementSettings({
               <option value="PCN">PCN</option>
             </select>
           </label>
-          {form.category === "PMP" && (
+          {form.category === 'PMP' && (
             <>
               <label className="field-label">
                 PMP 系列
                 <select
                   className="field"
-                  value={form.family || ""}
-                  onChange={(event) => update("family", event.target.value)}
+                  value={form.family || ''}
+                  onChange={(event) => update('family', event.target.value)}
                 >
                   <option value="">未分類</option>
                   {form.family && !pmpFamilies.includes(form.family) && (
@@ -304,9 +304,9 @@ export default function PlacementSettings({
                 <input
                   className="field"
                   maxLength="80"
-                  value={form.variant || ""}
+                  value={form.variant || ''}
                   placeholder="例如 Banner、彩蛋"
-                  onChange={(event) => update("variant", event.target.value)}
+                  onChange={(event) => update('variant', event.target.value)}
                 />
               </label>
             </>
@@ -319,7 +319,7 @@ export default function PlacementSettings({
               required
               maxLength="80"
               value={form.name}
-              onChange={(event) => update("name", event.target.value)}
+              onChange={(event) => update('name', event.target.value)}
             />
           </label>
           <div className="flex gap-3">
@@ -332,7 +332,7 @@ export default function PlacementSettings({
                 max="20000"
                 required
                 value={form.w}
-                onChange={(event) => update("w", event.target.value)}
+                onChange={(event) => update('w', event.target.value)}
               />
             </label>
             <label className="field-label flex-1">
@@ -344,7 +344,7 @@ export default function PlacementSettings({
                 max="20000"
                 required
                 value={form.h}
-                onChange={(event) => update("h", event.target.value)}
+                onChange={(event) => update('h', event.target.value)}
               />
             </label>
           </div>
@@ -360,35 +360,35 @@ export default function PlacementSettings({
           </label>
           <p className="note">
             {form.mask
-              ? "已有遮罩；未選新檔案會保留原遮罩。"
-              : "尚未設定遮罩，可之後補上。"}
+              ? '已有遮罩；未選新檔案會保留原遮罩。'
+              : '尚未設定遮罩，可之後補上。'}
           </p>
           <figure className="overflow-hidden rounded-lg border border-line">
-            <div className="checkerboard flex min-h-[90px] items-center justify-center p-3">
+            <div className="checkerboard flex min-h-22.5 items-center justify-center p-3">
               {form.mask && !preview?.error ? (
                 <img
                   src={form.mask}
                   alt="遮罩預覽"
-                  className="max-h-[165px] max-w-full object-contain"
+                  className="max-h-41.25 max-w-full object-contain"
                 />
               ) : (
                 <span className="text-xs text-muted">
-                  {preview?.error || "尚未設定遮罩"}
+                  {preview?.error || '尚未設定遮罩'}
                 </span>
               )}
             </div>
             <figcaption className="p-3 text-xs text-muted">
               {preview?.error ||
                 (preview
-                  ? `遮罩：${preview.width} × ${preview.height} px${mismatch ? " · ⚠ 與版位尺寸不符" : ""}`
+                  ? `遮罩：${preview.width} × ${preview.height} px${mismatch ? ' · ⚠ 與版位尺寸不符' : ''}`
                   : form.mask
-                    ? "讀取遮罩…"
-                    : "尚未設定遮罩")}
+                    ? '讀取遮罩…'
+                    : '尚未設定遮罩')}
             </figcaption>
           </figure>
           <div className="flex gap-2">
             <button type="submit" className="btn-primary">
-              {busy ? "處理中…" : editing ? "儲存修改" : "新增版位"}
+              {busy ? '處理中…' : editing ? '儲存修改' : '新增版位'}
             </button>
             <button
               type="button"

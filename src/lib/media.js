@@ -54,16 +54,73 @@ export const dataURL = (file) =>
     r.readAsDataURL(file);
   });
 
-export async function readCreative(file) {
-  if (!["image/jpeg", "image/png", "image/gif"].includes(file.type))
-    throw Error("僅支援 JPG、PNG、GIF");
-  if (file.size > 30 * 1024 * 1024) throw Error("檔案超過 30 MB");
-  if (file.type === "image/gif")
+async function readVideo(file) {
+  const video = document.createElement("video");
+  const url = URL.createObjectURL(file);
+  let timer;
+  try {
+    await new Promise((resolve, reject) => {
+      video.preload = "auto";
+      video.muted = true;
+      video.onloadeddata = resolve;
+      video.onerror = () => reject(Error("MP4 無法讀取或編碼不支援"));
+      timer = setTimeout(() => reject(Error("MP4 讀取逾時")), 15000);
+      video.src = url;
+    });
+    const w = video.videoWidth;
+    const h = video.videoHeight;
+    if (!w || !h || !Number.isFinite(video.duration))
+      throw Error("MP4 缺少有效尺寸或片長");
+    if (w * h > 40000000) throw Error("影片畫面像素過大");
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const context = canvas.getContext("2d");
+    context.drawImage(video, 0, 0);
     return {
       id: crypto.randomUUID(),
       file,
-      ...(await decodeGIF(await file.arrayBuffer())),
+      w,
+      h,
+      duration: video.duration,
+      frames: [{ image: context.getImageData(0, 0, w, h) }],
     };
+  } finally {
+    clearTimeout(timer);
+    video.onloadeddata = null;
+    video.onerror = null;
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function readCreative(file) {
+  const types = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    mp4: "video/mp4",
+  };
+  const type = ["image/jpeg", "image/png", "image/gif", "video/mp4"].includes(
+    file.type,
+  )
+    ? file.type
+    : types[file.name.split(".").at(-1).toLowerCase()];
+  if (!type) throw Error("僅支援 JPG、PNG、GIF、MP4");
+  if (type === "video/mp4") return readVideo(file);
+  if (file.size > 30 * 1024 * 1024) throw Error("檔案超過 30 MB");
+  if (type === "image/gif") {
+    const decoded = await decodeGIF(await file.arrayBuffer());
+    return {
+      id: crypto.randomUUID(),
+      file,
+      ...decoded,
+      duration:
+        decoded.frames.reduce((total, frame) => total + frame.delay, 0) / 1000,
+    };
+  }
   const url = URL.createObjectURL(file);
   try {
     const image = await imgLoad(url);
