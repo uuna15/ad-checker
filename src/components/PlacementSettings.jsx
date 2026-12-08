@@ -3,6 +3,8 @@ import { dataURL, download, imgLoad } from "../lib/media.js";
 import { createBackup, readBackup } from "../lib/backup.js";
 import Toast from "./Toast.jsx";
 
+import { placementTitle, pmpFamilies } from "../lib/defaults.js";
+
 const emptyForm = {
   id: "",
   name: "",
@@ -10,6 +12,8 @@ const emptyForm = {
   h: "",
   mask: null,
   category: "PMP",
+  family: "",
+  variant: "",
 };
 
 export default function PlacementSettings({
@@ -48,7 +52,8 @@ export default function PlacementSettings({
             });
         })
         .catch(() => {
-          if (!cancelled) setPreview({ error: "遮罩無法載入，請重新上傳 PNG 或 WebP" });
+          if (!cancelled)
+            setPreview({ error: "遮罩無法載入，請重新上傳 PNG 或 WebP" });
         });
     return () => {
       cancelled = true;
@@ -66,7 +71,8 @@ export default function PlacementSettings({
     if (!file) return;
     setBusy(true);
     try {
-      if (!["image/png", "image/webp"].includes(file.type)) throw Error("遮罩請使用 PNG 或 WebP");
+      if (!["image/png", "image/webp"].includes(file.type))
+        throw Error("遮罩請使用 PNG 或 WebP");
       const mask = await dataURL(file);
       setForm((current) => ({ ...current, mask }));
     } catch (error) {
@@ -210,11 +216,41 @@ export default function PlacementSettings({
                 onChange={(event) => selectPlacement(event.target.value)}
               >
                 <option value="">請選擇既有版位</option>
-                {placements.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
+                {[
+                  ...pmpFamilies.map((family) => ({
+                    label: `PMP／${family}`,
+                    items: placements.filter(
+                      (p) => p.category === "PMP" && p.family === family,
+                    ),
+                  })),
+                  {
+                    label: "PMP／未分類",
+                    items: placements.filter(
+                      (p) =>
+                        p.category === "PMP" && !pmpFamilies.includes(p.family),
+                    ),
+                  },
+                  {
+                    label: "PCN",
+                    items: placements.filter((p) => p.category === "PCN"),
+                  },
+                  {
+                    label: "待分類",
+                    items: placements.filter(
+                      (p) => !["PMP", "PCN"].includes(p.category),
+                    ),
+                  },
+                ]
+                  .filter((group) => group.items.length)
+                  .map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.items.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {placementTitle(p)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
               </select>
             </label>
             <button
@@ -243,6 +279,38 @@ export default function PlacementSettings({
               <option value="PCN">PCN</option>
             </select>
           </label>
+          {form.category === "PMP" && (
+            <>
+              <label className="field-label">
+                PMP 系列
+                <select
+                  className="field"
+                  value={form.family || ""}
+                  onChange={(event) => update("family", event.target.value)}
+                >
+                  <option value="">未分類</option>
+                  {form.family && !pmpFamilies.includes(form.family) && (
+                    <option value={form.family}>{form.family}</option>
+                  )}
+                  {pmpFamilies.map((family) => (
+                    <option key={family} value={family}>
+                      {family}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field-label">
+                版型（選填）
+                <input
+                  className="field"
+                  maxLength="80"
+                  value={form.variant || ""}
+                  placeholder="例如 Banner、彩蛋"
+                  onChange={(event) => update("variant", event.target.value)}
+                />
+              </label>
+            </>
+          )}
           <label className="field-label">
             版位名稱
             <input

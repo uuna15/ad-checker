@@ -32,7 +32,7 @@ test("legacy settings gain missing PCNs once, keeping edits and later deletions"
     };
   });
   const migrated = await loadPlacements();
-  assert.equal(migrated.length, 5);
+  assert.equal(migrated.length, 9);
   assert.deepEqual(
     migrated.find((p) => p.id === "mine"),
     { ...custom, name: "300x250", category: "PCN" },

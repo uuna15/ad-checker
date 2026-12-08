@@ -160,8 +160,14 @@ test("React preserves saved PCN settings and independent matching, warnings, GIF
   const cards = ["full.jpg", "150.png", "near.jpg", "half.jpg"].map((name) =>
     screen.getByRole("article", { name: `${name} 素材卡片` }),
   );
-  assert.equal(within(cards[0]).getByRole("heading").textContent, "fullhouse");
-  assert.equal(within(cards[1]).getByRole("heading").textContent, "150H");
+  assert.equal(
+    within(cards[0]).getByRole("heading").textContent,
+    "[Full House] Basic",
+  );
+  assert.equal(
+    within(cards[1]).getByRole("heading").textContent,
+    "[150H] Basic",
+  );
   assert.equal(within(cards[2]).getByRole("heading").textContent, "300x250");
   assert.ok(cards[2].textContent.includes("寬 +1 px / 高 +1 px"));
   assert.match(cards[3].textContent, /等比例符合/);
@@ -176,7 +182,10 @@ test("React preserves saved PCN settings and independent matching, warnings, GIF
     null,
   );
   fireEvent.click(
-    within(cards[0]).getByRole("button", { name: "Leading", exact: true }),
+    within(cards[0]).getByRole("button", {
+      name: "[Leading] 開場動畫",
+      exact: true,
+    }),
   );
   await waitFor(() =>
     assert.equal(
@@ -184,10 +193,13 @@ test("React preserves saved PCN settings and independent matching, warnings, GIF
       false,
     ),
   );
-  assert.equal(within(cards[1]).getByRole("heading").textContent, "150H");
+  assert.equal(
+    within(cards[1]).getByRole("heading").textContent,
+    "[150H] Basic",
+  );
   fireEvent.click(within(cards[0]).getByRole("button", { name: /儲存合成/ }));
   await waitFor(() =>
-    assert.equal(downloads.at(-1), "full_Leading_overlay.png"),
+    assert.equal(downloads.at(-1), "full_[Leading] 開場動畫_overlay.png"),
   );
   assert.equal(
     within(cards[2]).getByRole("button", { name: /儲存合成/ }).disabled,
@@ -384,7 +396,10 @@ test("individual deletion removes only that card, preserves other selections, an
   );
   const cards = [...view.container.querySelectorAll("article")];
   fireEvent.click(
-    within(cards[1]).getByRole("button", { name: "Leading", exact: true }),
+    within(cards[1]).getByRole("button", {
+      name: "[Leading] 開場動畫",
+      exact: true,
+    }),
   );
   fireEvent.click(
     within(cards[0]).getByRole("button", { name: "刪除素材 same.jpg" }),
@@ -394,7 +409,7 @@ test("individual deletion removes only that card, preserves other selections, an
   assert.equal(remaining[0], cards[1]);
   assert.equal(
     within(remaining[0]).getByRole("heading").textContent,
-    "Leading",
+    "[Leading] 開場動畫",
   );
   assert.match(
     screen.getByRole("heading", { name: /素材預覽/ }).textContent,
@@ -525,24 +540,106 @@ test("PCN logos move independently and export the same geometry without a mask",
 });
 
 test("animated previews share fixed bounds and explicit layer order", async () => {
-  const { default: CreativeCard } = await import("../.test-cache/components/CreativeCard.mjs");
-  const makeCreative = (name, w, h) => ({id:name,file:{name,type:"image/gif"},w,h,frames:[0,1].map(() => ({image:new ImageData(new Uint8ClampedArray(w*h*4),w,h),delay:10000}))});
-  render(React.createElement(React.Fragment,null,
-    React.createElement(CreativeCard,{creative:makeCreative("pmp.gif",960,2080),placements:defaultPlacements,showOverlay:true,opacity:1,notify:assert.fail}),
-    React.createElement(CreativeCard,{creative:makeCreative("pcn.gif",600,500),placements:defaultPlacements,showOverlay:true,opacity:1,notify:assert.fail})));
-  const pmp=screen.getByRole("article",{name:"pmp.gif 素材卡片"});
-  const pcn=screen.getByRole("article",{name:"pcn.gif 素材卡片"});
+  const { default: CreativeCard } =
+    await import("../.test-cache/components/CreativeCard.mjs");
+  const makeCreative = (name, w, h) => ({
+    id: name,
+    file: { name, type: "image/gif" },
+    w,
+    h,
+    frames: [0, 1].map(() => ({
+      image: new ImageData(new Uint8ClampedArray(w * h * 4), w, h),
+      delay: 10000,
+    })),
+  });
+  render(
+    React.createElement(
+      React.Fragment,
+      null,
+      React.createElement(CreativeCard, {
+        creative: makeCreative("pmp.gif", 960, 2080),
+        placements: defaultPlacements,
+        showOverlay: true,
+        opacity: 1,
+        notify: assert.fail,
+      }),
+      React.createElement(CreativeCard, {
+        creative: makeCreative("pcn.gif", 600, 500),
+        placements: defaultPlacements,
+        showOverlay: true,
+        opacity: 1,
+        notify: assert.fail,
+      }),
+    ),
+  );
+  const pmp = screen.getByRole("article", { name: "pmp.gif 素材卡片" });
+  const pcn = screen.getByRole("article", { name: "pcn.gif 素材卡片" });
   await waitFor(() => assert.ok(within(pmp).getByAltText("版位遮罩")));
   await waitFor(() => assert.ok(within(pcn).getByAltText("PCN 公司 Logo")));
-  const canvas=pmp.querySelector("canvas");
-  assert.equal(canvas.parentElement.style.aspectRatio,"960 / 2080");
+  const canvas = pmp.querySelector("canvas");
+  assert.equal(canvas.parentElement.style.aspectRatio, "960 / 2080");
   assert.ok(canvas.classList.contains("z-0"));
   assert.ok(within(pmp).getByAltText("版位遮罩").classList.contains("z-10"));
-  assert.ok(within(pcn).getByAltText("PCN 公司 Logo").classList.contains("z-20"));
-  for(const card of [pmp,pcn]) fireEvent.change(within(card).getByLabelText("選擇 GIF 畫格"),{target:{value:"1"}});
+  assert.ok(
+    within(pcn).getByAltText("PCN 公司 Logo").classList.contains("z-20"),
+  );
+  for (const card of [pmp, pcn])
+    fireEvent.change(within(card).getByLabelText("選擇 GIF 畫格"), {
+      target: { value: "1" },
+    });
   assert.ok(within(pmp).getByAltText("版位遮罩"));
   assert.ok(within(pcn).getByAltText("PCN 公司 Logo"));
-  fireEvent.click(within(pcn).getByRole("button",{name:/儲存合成/}));
-  await waitFor(() => assert.equal(downloads.at(-1),"pcn_300x250_frame-2_overlay.png"));
+  fireEvent.click(within(pcn).getByRole("button", { name: /儲存合成/ }));
+  await waitFor(() =>
+    assert.equal(downloads.at(-1), "pcn_300x250_frame-2_overlay.png"),
+  );
+  cleanup();
+});
+
+test("PMP settings group families and preserve Tap to Go variant fields", async () => {
+  await savePlacements(defaultPlacements);
+  render(React.createElement(App));
+  await waitFor(() =>
+    assert.equal(
+      screen.getByRole("button", { name: "版位設定" }).disabled,
+      false,
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "版位設定" }));
+  assert.ok(screen.getByRole("group", { name: "PMP／Leading" }));
+  assert.ok(screen.getByRole("group", { name: "PMP／In-Read" }));
+  assert.ok(
+    screen.getByRole("option", { name: "[In-Read] Tap to Go 2.0 · Banner" }),
+  );
+  assert.ok(screen.getByRole("option", { name: "[In-Read] Tap to Go 2.0 · 彩蛋" }));
+  fireEvent.change(screen.getByLabelText("選擇版位"), {
+    target: { value: "pmp-inread-tap-to-go-banner" },
+  });
+  assert.equal(screen.getByLabelText("版位名稱").value, "Tap to Go 2.0");
+  assert.equal(screen.getByLabelText("PMP 系列").value, "In-Read");
+  assert.equal(screen.getByLabelText("版型（選填）").value, "Banner");
+  cleanup();
+  const { default: CreativeCard } =
+    await import("../.test-cache/components/CreativeCard.mjs");
+  const frames = [
+    { image: new ImageData(new Uint8ClampedArray(960 * 1267 * 4), 960, 1267) },
+  ];
+  render(
+    React.createElement(CreativeCard, {
+      creative: {
+        id: "tap",
+        file: { name: "tap.jpg" },
+        w: 960,
+        h: 1267,
+        frames,
+      },
+      placements: defaultPlacements.map((p) => ({ ...p, mask: null })),
+      showOverlay: true,
+      opacity: 1,
+      notify: assert.fail,
+    }),
+  );
+  assert.equal(screen.getByRole("heading").textContent, "[In-Read] Tap to Go 2.0");
+  assert.ok(screen.getByText("Banner"));
   cleanup();
 });

@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { inspection, resolveCreative } from '../lib/matching.js';
 import { exportComposite, imgLoad } from '../lib/media.js';
 
+import { placementTitle } from '../lib/defaults.js';
 import { PCN_LOGO, logoGeometry } from '../lib/logo.js';
 
 export default function CreativeCard({
@@ -137,7 +138,7 @@ export default function CreativeCard({
     setPlaying(false);
     setSaving(true);
     const base = creative.file.name.replace(/\.[^.]+$/, '');
-    const name = placement.name.replace(/[\\/:*?"<>|]/g, '_');
+    const name = placementTitle(placement).replace(/[\\/:*?"<>|]/g, '_');
     const frame = isAnimated ? `_frame-${frameIndex + 1}` : '';
     try {
       await exportComposite(
@@ -158,7 +159,7 @@ export default function CreativeCard({
     <article
       aria-label={`${creative.file.name} 素材卡片`}
       data-problem={isProblem}
-      className={`relative overflow-hidden rounded-xl border bg-white ${isProblem ? 'border-red-400 ring-1 ring-red-200' : 'border-line'}`}
+      className={`relative flex h-full flex-col overflow-hidden rounded-xl border bg-white ${isProblem ? 'border-red-400 ring-1 ring-red-200' : 'border-line'}`}
     >
       {onRemove && (
         <button
@@ -181,7 +182,7 @@ export default function CreativeCard({
           </svg>
         </button>
       )}
-      <div className="checkerboard flex h-[310px] items-center justify-center p-[18px]">
+      <div className="checkerboard flex h-[310px] shrink-0 items-center justify-center p-[18px]">
         <div
           className="relative isolate shrink-0"
           style={{
@@ -219,11 +220,20 @@ export default function CreativeCard({
           )}
         </div>
       </div>
-      <div className="p-[18px]">
+      <div className="flex flex-1 flex-col p-[18px]">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h3 className="min-w-0 break-words text-xl font-semibold text-ink">
-            {placement?.name || (ambiguous ? '請確認素材分類' : '尚未對應版位')}
+            {placement
+              ? placementTitle(placement, false)
+              : ambiguous
+                ? '請確認素材分類'
+                : '尚未對應版位'}
           </h3>
+          {placement?.variant && (
+            <span className="rounded bg-paper px-2 py-1 text-xs text-muted">
+              {placement.variant}
+            </span>
+          )}
           <span
             title={result.label}
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-medium ${ambiguous ? 'border-amber-200 bg-amber-50 text-amber-800' : status.classes}`}
@@ -290,7 +300,7 @@ export default function CreativeCard({
                   }
                   className={placement?.id === p.id ? 'btn-secondary' : 'btn'}
                 >
-                  {p.name}
+                  {placementTitle(p)}
                 </button>
               ))}
             </div>
@@ -415,13 +425,15 @@ export default function CreativeCard({
             </span>
           </div>
         )}
-        <button
-          className="btn-primary mt-4 w-full"
-          disabled={!canSave || saving}
-          onClick={saveImage}
-        >
-          {saving ? '儲存中…' : '↓ 儲存合成 PNG'}
-        </button>
+        <div className="mt-auto pt-4">
+          <button
+            className="btn-primary w-full"
+            disabled={!canSave || saving}
+            onClick={saveImage}
+          >
+            {saving ? '儲存中…' : '↓ 儲存合成 PNG'}
+          </button>
+        </div>
       </div>
     </article>
   );

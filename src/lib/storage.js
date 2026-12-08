@@ -1,6 +1,8 @@
 import {
   defaultPlacements,
   addMissingPCNPlacements,
+  addMissingTapToGoPlacements,
+  addMissingClassicTapToGoPlacements,
   normalizePlacementCategories,
 } from "./defaults.js";
 
@@ -28,6 +30,8 @@ export async function loadPlacements() {
     const transaction = db.transaction("settings", "readwrite");
     const store = transaction.objectStore("settings");
     const migration = store.get("pcn-presets-v1");
+    const tapMigration = store.get("tap-to-go-presets-v1");
+    const classicTapMigration = store.get("tap-to-go-classic-presets-v1");
     const request = store.get("placements");
     let result;
     request.onsuccess = () => {
@@ -41,9 +45,18 @@ export async function loadPlacements() {
     const originalSuccess = request.onsuccess;
     request.onsuccess = () => {
       originalSuccess();
-      const categorized = normalizePlacementCategories(
+      if (tapMigration.result !== true) {
+        result = addMissingTapToGoPlacements(result ?? defaultPlacements);
+        store.put(result, "placements");
+        store.put(true, "tap-to-go-presets-v1");
+      }
+      let categorized = normalizePlacementCategories(
         result ?? defaultPlacements,
       );
+      if (classicTapMigration.result !== true) {
+        categorized = addMissingClassicTapToGoPlacements(categorized);
+        store.put(true, "tap-to-go-classic-presets-v1");
+      }
       if (JSON.stringify(categorized) !== JSON.stringify(result))
         store.put(categorized, "placements");
       result = categorized;
